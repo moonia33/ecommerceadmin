@@ -29,7 +29,7 @@
 		{/snippet}
 	</PageHeader>
 
-	<div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+	<div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
 		{#if loading}
 			<div class="p-10"><Spinner label="Kraunama…" /></div>
 		{:else if !rows.length}
