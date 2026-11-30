@@ -275,16 +275,18 @@
 		</div>
 		<select class={selectClass} bind:value={status} aria-label="Užsakymo būsena">
 			<option value="">Visos būsenos</option>
-			<option value="pending_payment">Laukia apmokėjimo</option>
-			<option value="paid">Apmokėtas</option>
+			<option value="pending">Laukia apmokėjimo</option>
+			<option value="processing">Vykdomas</option>
+			<option value="completed">Įvykdytas</option>
 			<option value="cancelled">Atšauktas</option>
 		</select>
 		<select class={selectClass} bind:value={paymentStatus} aria-label="Mokėjimo būsena">
 			<option value="">Visi mokėjimai</option>
-			<option value="pending">Laukiama</option>
-			<option value="succeeded">Apmokėta</option>
-			<option value="failed">Nepavyko</option>
-			<option value="cancelled">Atšaukta</option>
+			<option value="unpaid">Neapmokėta</option>
+			<option value="cod">Mokės atsiimdamas</option>
+			<option value="paid">Apmokėta</option>
+			<option value="partially_refunded">Dalinai grąžinta</option>
+			<option value="refunded">Grąžinta</option>
 		</select>
 		<select class={selectClass} bind:value={shippingType} aria-label="Pristatymo tipas">
 			<option value="">Bet koks pristatymas</option>
