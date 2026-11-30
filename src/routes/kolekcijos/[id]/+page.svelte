@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page as routePage } from '$app/state';
 	import { ArrowLeft, ImagePlus, Save } from '@lucide/svelte';
@@ -22,6 +22,7 @@
 	const isNew = $derived(routePage.params.id === 'nauja');
 
 	let loading = $state(true);
+	let loadError = $state('');
 	let saving = $state(false);
 	let lookups = $state<CmsLookups | null>(null);
 	let lang = $state('lt');
@@ -66,16 +67,41 @@
 		translations = Object.fromEntries(g.translations.map((t) => [t.language_code, { ...t }]));
 	}
 
-	onMount(async () => {
+	function reset() {
+		groupId = null;
+		code = '';
+		codeTouched = false;
+		name = '';
+		description = '';
+		isActive = true;
+		heroImage = '';
+		heroImageUrl = '';
+		heroImageAlt = '';
+		removeHero = false;
+		productCount = 0;
+		translations = {};
+	}
+
+	async function load(id: string) {
+		loading = true;
+		loadError = '';
 		try {
 			lookups = await fetchCmsLookups();
 			lang = lookups.default_language;
-			if (!isNew) apply(await fetchProductGroup(routePage.params.id ?? ''));
+			if (id === 'nauja') reset();
+			else if (Number(id) !== groupId) apply(await fetchProductGroup(id));
 		} catch (error) {
-			pushToast('error', error instanceof Error ? error.message : 'Nepavyko įkelti');
+			reset();
+			loadError = error instanceof Error ? error.message : 'Nepavyko įkelti';
+			pushToast('error', loadError);
 		} finally {
 			loading = false;
 		}
+	}
+
+	$effect(() => {
+		const id = routePage.params.id ?? '';
+		untrack(() => load(id));
 	});
 
 	function setName(value: string) {
@@ -131,8 +157,13 @@
 	}
 </script>
 
-{#if loading || !lookups}
+{#if loading}
 	<div class="p-10"><Spinner label="Kraunama…" /></div>
+{:else if loadError || !lookups}
+	<div class="space-y-3 p-10 text-sm text-rose-700">
+		<p>{loadError || 'Nepavyko įkelti'}</p>
+		<a href="/kolekcijos" class="text-sky-700 hover:underline">← Į kolekcijų sąrašą</a>
+	</div>
 {:else}
 	<div class="space-y-4">
 		<PageHeader title={isNew ? 'Nauja kolekcija' : name || 'Kolekcija'} subtitle={isNew ? '' : `Prekių: ${productCount}`}>
