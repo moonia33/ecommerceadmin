@@ -1600,3 +1600,49 @@ export function saveBlogCategory(id: number | null, payload: BlogCategoryIn): Pr
 		? patch<BlogCategory>(`/api/v1/ops/cms/blog/categories/${id}`, payload)
 		: post<BlogCategory>('/api/v1/ops/cms/blog/categories', payload);
 }
+
+// --- Kolekcijos (catalog.ProductGroup) ---
+
+export type ProductGroupTranslation = { language_code: string; name: string; description: string };
+
+export type ProductGroup = {
+	id: number;
+	code: string;
+	name: string;
+	description: string;
+	is_active: boolean;
+	hero_image: string;
+	hero_image_url: string;
+	hero_image_alt: string;
+	product_count: number;
+	translations: ProductGroupTranslation[];
+};
+
+export type ProductGroupIn = {
+	code: string;
+	name: string;
+	description: string;
+	is_active: boolean;
+	hero_image_url: string;
+	hero_image_alt: string;
+	remove_hero_image: boolean;
+	translations: ProductGroupTranslation[];
+};
+
+export function fetchProductGroups(): Promise<ProductGroup[]> {
+	return get<ProductGroup[]>('/api/v1/ops/catalog/product-groups');
+}
+
+export function fetchProductGroup(id: number | string): Promise<ProductGroup> {
+	return get<ProductGroup>(`/api/v1/ops/catalog/product-groups/${id}`);
+}
+
+export function saveProductGroup(id: number | null, payload: ProductGroupIn): Promise<ProductGroup> {
+	return id
+		? patch<ProductGroup>(`/api/v1/ops/catalog/product-groups/${id}`, payload)
+		: post<ProductGroup>('/api/v1/ops/catalog/product-groups', payload);
+}
+
+export function uploadProductGroupHero(id: number | string, file: File): Promise<ProductGroup> {
+	return upload<ProductGroup>(`/api/v1/ops/catalog/product-groups/${id}/hero`, file);
+}
