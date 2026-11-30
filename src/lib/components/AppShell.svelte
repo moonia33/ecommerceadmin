@@ -86,7 +86,7 @@
 				</div>
 			</a>
 
-			<nav class="flex-1 space-y-1">
+			<nav class="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1">
 				{#snippet navLink(item: NavLink, nested: boolean)}
 					{@const active = isActive(item.href, page.url.pathname)}
 					<a
