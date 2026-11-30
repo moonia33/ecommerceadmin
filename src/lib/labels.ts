@@ -16,11 +16,13 @@ type LabelDef = { label: string; tone: BadgeTone };
 const unknown = (value: string): LabelDef => ({ label: value || '—', tone: 'slate' });
 
 export const ORDER_STATUS: Record<string, LabelDef> = {
+	pending: { label: 'Laukia apmokėjimo', tone: 'amber' },
+	processing: { label: 'Vykdomas', tone: 'sky' },
+	completed: { label: 'Įvykdytas', tone: 'emerald' },
+	cancelled: { label: 'Atšauktas', tone: 'rose' },
 	pending_payment: { label: 'Laukia apmokėjimo', tone: 'amber' },
 	paid: { label: 'Apmokėtas', tone: 'emerald' },
-	cancelled: { label: 'Atšauktas', tone: 'rose' },
 	new: { label: 'Naujas', tone: 'sky' },
-	pending: { label: 'Laukiama', tone: 'amber' },
 	reserved: { label: 'Rezervuota', tone: 'violet' },
 	packed: { label: 'Supakuota', tone: 'indigo' },
 	shipped: { label: 'Išsiųsta', tone: 'cyan' },
@@ -28,6 +30,10 @@ export const ORDER_STATUS: Record<string, LabelDef> = {
 };
 
 export const PAYMENT_STATUS: Record<string, LabelDef> = {
+	unpaid: { label: 'Neapmokėta', tone: 'amber' },
+	cod: { label: 'Mokės atsiimdamas', tone: 'violet' },
+	partially_refunded: { label: 'Dalinai grąžinta', tone: 'orange' },
+	refunded: { label: 'Grąžinta', tone: 'slate' },
 	pending: { label: 'Laukiama', tone: 'amber' },
 	requires_action: { label: 'Reikia veiksmo', tone: 'orange' },
 	processing: { label: 'Vykdoma', tone: 'sky' },

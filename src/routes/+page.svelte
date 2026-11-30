@@ -32,8 +32,8 @@
 		try {
 			const [orders, awaitingPayment, paid, payments, stock, failedJobs] = await Promise.all([
 				fetchOrders({ page: 1, page_size: 8 }),
-				fetchOrders({ status: 'pending_payment', page_size: 1 }),
-				fetchOrders({ status: 'paid', page_size: 1 }),
+				fetchOrders({ status: 'pending', page_size: 1 }),
+				fetchOrders({ status: 'processing', page_size: 1 }),
 				fetchPayments({ status: 'pending', page_size: 1 }),
 				fetchInventoryAlerts({ threshold: 3, page_size: 5 }),
 				fetchJobs({ status: 'failed', page_size: 1 })
@@ -69,9 +69,9 @@
 			tone: 'text-amber-600 bg-amber-100'
 		},
 		{
-			label: 'Apmokėti užsakymai',
+			label: 'Vykdomi užsakymai',
 			value: counts.paid,
-			hint: 'Galima ruošti siuntas',
+			hint: 'Apmokėti ir COD – galima ruošti siuntas',
 			href: '/siuntos',
 			icon: Truck,
 			tone: 'text-sky-600 bg-sky-100'
