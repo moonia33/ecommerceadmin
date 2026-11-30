@@ -5,10 +5,13 @@
 		Boxes,
 		CreditCard,
 		FileStack,
+		ChevronDown,
 		FileText,
+		FolderTree,
 		LayoutDashboard,
 		LogOut,
 		Layers,
+		Map as MapIcon,
 		Newspaper,
 		Package,
 		ScrollText,
@@ -21,7 +24,7 @@
 
 	let { children }: { children: Snippet } = $props();
 
-	const navItems = [
+	const navItems: (NavLink | NavGroup)[] = [
 		{ href: '/', label: 'Apžvalga', icon: LayoutDashboard },
 		{ href: '/uzsakymai', label: 'Užsakymai', icon: Package },
 		{ href: '/siuntos', label: 'Siuntos', icon: Truck },
@@ -29,12 +32,30 @@
 		{ href: '/dokumentai', label: 'Dokumentai', icon: FileText },
 		{ href: '/atsargos', label: 'Atsargos', icon: Warehouse },
 		{ href: '/prekes', label: 'Prekės', icon: Boxes },
+		{
+			label: 'Katalogas',
+			icon: FolderTree,
+			children: [
+				{ href: '/kategorijos', label: 'Kategorijos', icon: FolderTree },
+				{ href: '/sritys', label: 'Sritys ir veiklos', icon: MapIcon },
+				{ href: '/kolekcijos', label: 'Kolekcijos', icon: Layers }
+			]
+		},
 		{ href: '/klientai', label: 'Klientai', icon: Users },
 		{ href: '/turinys', label: 'Puslapiai', icon: FileStack },
-		{ href: '/kolekcijos', label: 'Kolekcijos', icon: Layers },
 		{ href: '/blogas', label: 'Blogas', icon: Newspaper },
 		{ href: '/auditas', label: 'Auditas', icon: ScrollText }
 	];
+
+	type NavLink = { href: string; label: string; icon: typeof Boxes };
+	type NavGroup = { label: string; icon: typeof Boxes; children: NavLink[] };
+
+	const flatItems: NavLink[] = navItems.flatMap((item) => ('children' in item ? item.children : [item]));
+	let openGroups = $state<Record<string, boolean>>({});
+
+	function groupActive(group: NavGroup, pathname: string): boolean {
+		return group.children.some((child) => isActive(child.href, pathname));
+	}
 
 	function isActive(href: string, pathname: string): boolean {
 		if (href === '/') return pathname === '/';
@@ -65,20 +86,42 @@
 				</div>
 			</a>
 
-			<nav class="flex-1 space-y-1">
-				{#each navItems as item}
+			<nav class="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1">
+				{#snippet navLink(item: NavLink, nested: boolean)}
 					{@const active = isActive(item.href, page.url.pathname)}
 					<a
 						href={item.href}
-						class={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+						class={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${nested ? 'pl-9' : ''} ${
 							active
 								? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
 								: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
 						}`}
 					>
-						<item.icon size={18} class={active ? 'text-sky-600' : 'text-slate-400'} />
+						{#if !nested}<item.icon size={18} class={active ? 'text-sky-600' : 'text-slate-400'} />{/if}
 						{item.label}
 					</a>
+				{/snippet}
+				{#each navItems as item}
+					{#if 'children' in item}
+						{@const open = openGroups[item.label] ?? groupActive(item, page.url.pathname)}
+						<button
+							type="button"
+							class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+							aria-expanded={open}
+							onclick={() => (openGroups[item.label] = !open)}
+						>
+							<item.icon size={18} class={groupActive(item, page.url.pathname) ? 'text-sky-600' : 'text-slate-400'} />
+							{item.label}
+							<ChevronDown size={16} class={`ml-auto text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
+						</button>
+						{#if open}
+							<div class="space-y-1">
+								{#each item.children as child}{@render navLink(child, true)}{/each}
+							</div>
+						{/if}
+					{:else}
+						{@render navLink(item, false)}
+					{/if}
 				{/each}
 			</nav>
 
@@ -117,7 +160,7 @@
 					</button>
 				</div>
 				<nav class="flex gap-1 overflow-x-auto px-3 pb-2">
-					{#each navItems as item}
+					{#each flatItems as item}
 						{@const active = isActive(item.href, page.url.pathname)}
 						<a
 							href={item.href}

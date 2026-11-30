@@ -1646,3 +1646,124 @@ export function saveProductGroup(id: number | null, payload: ProductGroupIn): Pr
 export function uploadProductGroupHero(id: number | string, file: File): Promise<ProductGroup> {
 	return upload<ProductGroup>(`/api/v1/ops/catalog/product-groups/${id}/hero`, file);
 }
+
+export type CategoryTranslation = {
+	language_code: string;
+	name: string;
+	slug: string;
+	description: string;
+	seo_title: string;
+	seo_description: string;
+	seo_keywords: string;
+};
+
+export type CategoryImageKind = 'hero' | 'card' | 'menu_icon';
+
+export type CategoryRow = {
+	id: number;
+	parent_id: number | null;
+	level: number;
+	name: string;
+	slug: string;
+	is_active: boolean;
+	product_count: number;
+	thumbnail: string;
+	languages: string[];
+};
+
+export type CategoryIn = {
+	name: string;
+	slug: string;
+	parent_id: number | null;
+	description: string;
+	is_active: boolean;
+	list_template: string;
+	seo_title: string;
+	seo_description: string;
+	seo_keywords: string;
+	hero_image_url: string;
+	hero_image_alt: string;
+	card_image_url: string;
+	card_image_alt: string;
+	menu_icon_url: string;
+	menu_icon_alt: string;
+	remove_images: CategoryImageKind[];
+	translations: CategoryTranslation[];
+};
+
+export type CategoryDetail = Omit<CategoryIn, 'remove_images'> & {
+	id: number;
+	level: number;
+	hero_image: string;
+	card_image: string;
+	menu_icon: string;
+	product_count: number;
+};
+
+export function fetchCategories(): Promise<CategoryRow[]> {
+	return get<CategoryRow[]>('/api/v1/ops/catalog/categories');
+}
+
+export function fetchCategory(id: number | string): Promise<CategoryDetail> {
+	return get<CategoryDetail>(`/api/v1/ops/catalog/categories/${id}`);
+}
+
+export function saveCategory(id: number | null, payload: CategoryIn): Promise<CategoryDetail> {
+	return id
+		? patch<CategoryDetail>(`/api/v1/ops/catalog/categories/${id}`, payload)
+		: post<CategoryDetail>('/api/v1/ops/catalog/categories', payload);
+}
+
+export function uploadCategoryImage(id: number, kind: CategoryImageKind, file: File): Promise<CategoryDetail> {
+	return upload<CategoryDetail>(`/api/v1/ops/catalog/categories/${id}/image`, file, { kind });
+}
+
+export type ActivityTranslation = {
+	language_code: string;
+	name: string;
+	short_description: string;
+	content_json: TiptapDoc | null;
+	seo_title: string;
+	seo_description: string;
+};
+
+export type ActivityIn = {
+	code: string;
+	name: string;
+	parent_id: number | null;
+	short_description: string;
+	content_json: TiptapDoc | null;
+	image_alt: string;
+	seo_title: string;
+	seo_description: string;
+	sort_order: number;
+	is_active: boolean;
+	min_products: number;
+	remove_image: boolean;
+	translations: ActivityTranslation[];
+};
+
+export type ActivityDetail = Omit<ActivityIn, 'remove_image'> & {
+	id: number;
+	image: string;
+	product_count: number;
+	languages: string[];
+};
+
+export function fetchActivities(): Promise<ActivityDetail[]> {
+	return get<ActivityDetail[]>('/api/v1/ops/catalog/activities');
+}
+
+export function fetchActivity(id: number | string): Promise<ActivityDetail> {
+	return get<ActivityDetail>(`/api/v1/ops/catalog/activities/${id}`);
+}
+
+export function saveActivity(id: number | null, payload: ActivityIn): Promise<ActivityDetail> {
+	return id
+		? patch<ActivityDetail>(`/api/v1/ops/catalog/activities/${id}`, payload)
+		: post<ActivityDetail>('/api/v1/ops/catalog/activities', payload);
+}
+
+export function uploadActivityImage(id: number, file: File): Promise<ActivityDetail> {
+	return upload<ActivityDetail>(`/api/v1/ops/catalog/activities/${id}/image`, file);
+}
