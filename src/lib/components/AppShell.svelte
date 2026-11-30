@@ -8,6 +8,7 @@
 		FileText,
 		LayoutDashboard,
 		LogOut,
+		Layers,
 		Newspaper,
 		Package,
 		ScrollText,
@@ -30,6 +31,7 @@
 		{ href: '/prekes', label: 'Prekės', icon: Boxes },
 		{ href: '/klientai', label: 'Klientai', icon: Users },
 		{ href: '/turinys', label: 'Puslapiai', icon: FileStack },
+		{ href: '/kolekcijos', label: 'Kolekcijos', icon: Layers },
 		{ href: '/blogas', label: 'Blogas', icon: Newspaper },
 		{ href: '/auditas', label: 'Auditas', icon: ScrollText }
 	];
