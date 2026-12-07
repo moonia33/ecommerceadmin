@@ -154,3 +154,15 @@ export function eventNameLabel(value: string): string {
 export function shippingMethodLabel(value: string): string {
 	return SHIPPING_METHOD[value] ?? (value || '—');
 }
+
+export const PURCHASE_ORDER_STATUS: Record<string, LabelDef> = {
+	draft: { label: 'Juodraštis', tone: 'slate' },
+	ordered: { label: 'Užsakyta, laukiama', tone: 'sky' },
+	partially_received: { label: 'Gauta dalis', tone: 'violet' },
+	received: { label: 'Gauta', tone: 'emerald' },
+	cancelled: { label: 'Atšaukta', tone: 'rose' }
+};
+
+export function purchaseOrderStatusLabel(value: string): LabelDef {
+	return PURCHASE_ORDER_STATUS[value] ?? unknown(value);
+}

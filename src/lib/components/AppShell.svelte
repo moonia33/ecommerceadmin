@@ -6,6 +6,7 @@
 		CreditCard,
 		FileStack,
 		ChevronDown,
+		ClipboardList,
 		FileText,
 		FolderTree,
 		LayoutDashboard,
@@ -31,6 +32,7 @@
 		{ href: '/mokejimai', label: 'Mokėjimai', icon: CreditCard },
 		{ href: '/dokumentai', label: 'Dokumentai', icon: FileText },
 		{ href: '/atsargos', label: 'Atsargos', icon: Warehouse },
+		{ href: '/tiekeju-uzsakymai', label: 'Tiekėjų užsakymai', icon: ClipboardList },
 		{ href: '/prekes', label: 'Prekės', icon: Boxes },
 		{
 			label: 'Katalogas',
