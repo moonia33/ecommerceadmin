@@ -390,7 +390,7 @@
 		</label>
 		<VariantSearch onselect={addStockLine} />
 		{#if stockLines.length}
-			<ul class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+			<ul class="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
 				{#each stockLines as l, i (l.variant.variant_id)}
 					<li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
 						<span class="min-w-0 truncate">
