@@ -181,14 +181,16 @@
 	}
 
 	// Skeneris gali siųsti kodus greičiau nei atsako API – kodai eilėje, apdorojami po vieną.
-	const scanQueue: string[] = [];
+	// Kiekvienas kodas eilėje saugo PO ir sandėlį, galiojusius nuskenavimo metu.
+	type QueuedScan = { poId: string; code: string; whId: number | null };
+	const scanQueue: QueuedScan[] = [];
 	let scanning = false;
 
 	function scan() {
 		const code = scanCode.trim();
 		scanCode = '';
 		if (!code) return;
-		scanQueue.push(code);
+		scanQueue.push({ poId, code, whId: receiveWhId });
 		void drainScans();
 	}
 
@@ -196,14 +198,19 @@
 		if (scanning) return;
 		scanning = true;
 		while (scanQueue.length) {
-			const code = scanQueue.shift() as string;
+			const { poId: scanPoId, code, whId } = scanQueue.shift() as QueuedScan;
 			try {
-				const r = await scanPurchaseOrder(poId, { code, receive_warehouse_id: receiveWhId });
+				const r = await scanPurchaseOrder(scanPoId, { code, receive_warehouse_id: whId });
 				rememberWarehouse();
+				if (scanPoId !== poId) continue;
 				apply(r.purchase_order);
 				const line = r.purchase_order.lines.find((l) => l.id === r.line_id);
 				scanLog = [{ ok: true, text: `${line?.sku ?? code} +${r.qty} → ${receiptText(r)}` }, ...scanLog].slice(0, 20);
 			} catch (e) {
+				if (scanPoId !== poId) {
+					pushToast('error', `PO ${scanPoId}, ${code}: ${errorText(e, 'nepavyko')}`);
+					continue;
+				}
 				scanLog = [{ ok: false, text: `${code}: ${errorText(e, 'nepavyko')}` }, ...scanLog].slice(0, 20);
 			}
 		}
