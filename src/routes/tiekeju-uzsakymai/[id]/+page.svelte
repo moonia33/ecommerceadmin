@@ -55,13 +55,18 @@
 		Object.values(receiveQty).reduce((s, v) => s + (Number.parseInt(v, 10) || 0), 0)
 	);
 
-	function apply(next: OpsPurchaseOrder) {
+	// info/receive = ar perrašyti formos laukus (tik kai jie ką tik išsaugoti / įkelti).
+	function apply(next: OpsPurchaseOrder, reset: { info?: boolean; receive?: boolean } = {}) {
 		po = next;
-		reference = next.supplier_reference;
-		expectedDate = next.expected_date;
-		notes = next.notes;
+		if (reset.info) {
+			reference = next.supplier_reference;
+			expectedDate = next.expected_date;
+			notes = next.notes;
+		}
 		qtyEdits = Object.fromEntries(next.lines.map((l) => [l.id, String(l.qty_ordered)]));
-		receiveQty = Object.fromEntries(next.lines.map((l) => [l.id, '']));
+		receiveQty = Object.fromEntries(
+			next.lines.map((l) => [l.id, reset.receive ? '' : (receiveQty[l.id] ?? '')])
+		);
 	}
 
 	function errorText(e: unknown, fallback: string) {
@@ -71,7 +76,7 @@
 	async function load() {
 		loading = true;
 		try {
-			apply(await fetchPurchaseOrder(poId));
+			apply(await fetchPurchaseOrder(poId), { info: true, receive: true });
 		} catch (e) {
 			pushToast('error', errorText(e, 'Nepavyko įkelti užsakymo.'));
 		} finally {
@@ -79,11 +84,15 @@
 		}
 	}
 
-	async function run(fn: () => Promise<OpsPurchaseOrder>, okText: string) {
+	async function run(
+		fn: () => Promise<OpsPurchaseOrder>,
+		okText: string,
+		reset: { info?: boolean; receive?: boolean } = {}
+	) {
 		if (busy) return;
 		busy = true;
 		try {
-			apply(await fn());
+			apply(await fn(), reset);
 			if (okText) pushToast('success', okText);
 		} catch (e) {
 			pushToast('error', errorText(e, 'Veiksmas nepavyko.'));
@@ -100,7 +109,8 @@
 					notes,
 					...(expectedDate ? { expected_date: expectedDate } : { clear_expected_date: true })
 				}),
-			'Išsaugota'
+			'Išsaugota',
+			{ info: true }
 		);
 
 	const markOrdered = () =>
@@ -110,7 +120,8 @@
 					supplier_reference: reference,
 					expected_date: expectedDate || null
 				}),
-			'Pažymėta kaip užsakyta'
+			'Pažymėta kaip užsakyta',
+			{ info: true }
 		);
 
 	function cancelPo() {
@@ -160,7 +171,7 @@
 		try {
 			const r = await receivePurchaseOrder(poId, { lines, receive_warehouse_id: receiveWhId });
 			rememberWarehouse();
-			apply(r.purchase_order);
+			apply(r.purchase_order, { receive: true });
 			pushToast('success', `Priimta: ${receiptText(r)}`, 8000);
 		} catch (e) {
 			pushToast('error', errorText(e, 'Priimti nepavyko.'));
