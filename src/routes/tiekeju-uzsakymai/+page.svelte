@@ -18,6 +18,7 @@
 		fetchWarehouses,
 		type OpsPurchaseOrder,
 		type OpsToOrderGroup,
+		type OpsToOrderItem,
 		type OpsVariantPicker,
 		type OpsWarehouse
 	} from '#lib/api/client';
@@ -55,7 +56,7 @@
 
 	const supplierWarehouses = $derived(warehouses.filter((w) => w.kind === 'remote'));
 
-	const key = (whId: number | null, variantId: number | null) => `${whId}:${variantId}`;
+	const key = (whId: number | null, it: OpsToOrderItem) => `${whId}:${it.variant_id ?? `sku:${it.sku}`}`;
 
 	async function load(pageNum = page) {
 		loading = true;
@@ -65,7 +66,7 @@
 				groups = res.groups;
 				const next: Record<string, string> = {};
 				for (const g of groups)
-					for (const it of g.items) next[key(g.warehouse_id, it.variant_id)] = String(it.qty_needed);
+					for (const it of g.items) next[key(g.warehouse_id, it)] = String(it.qty_needed);
 				qtyEdits = next;
 				return;
 			}
@@ -93,7 +94,7 @@
 
 	function groupCopyText(g: OpsToOrderGroup): string {
 		return g.items
-			.map((it) => [it.order_code, Number.parseInt(qtyEdits[key(g.warehouse_id, it.variant_id)] ?? '0', 10)] as const)
+			.map((it) => [it.order_code, Number.parseInt(qtyEdits[key(g.warehouse_id, it)] ?? '0', 10)] as const)
 			.filter(([code, qty]) => code && qty > 0)
 			.map(([code, qty]) => `${code}\t${qty}`)
 			.join('\n');
@@ -114,7 +115,7 @@
 			.filter((it) => it.variant_id != null)
 			.map((it) => ({
 				variant_id: it.variant_id as number,
-				qty: Number.parseInt(qtyEdits[key(g.warehouse_id, it.variant_id)] ?? '0', 10) || 0
+				qty: Number.parseInt(qtyEdits[key(g.warehouse_id, it)] ?? '0', 10) || 0
 			}))
 			.filter((l) => l.qty > 0);
 		if (!lines.length) {
@@ -290,7 +291,7 @@
 										type="number"
 										min="0"
 										class={`${inputClass} w-20 py-1 text-right`}
-										bind:value={qtyEdits[key(g.warehouse_id, it.variant_id)]}
+										bind:value={qtyEdits[key(g.warehouse_id, it)]}
 										aria-label="Kiekis užsakymui"
 									/>
 								</td>
