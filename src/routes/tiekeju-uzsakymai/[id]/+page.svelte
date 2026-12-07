@@ -180,24 +180,36 @@
 		}
 	}
 
-	async function scan() {
+	// Skeneris gali siųsti kodus greičiau nei atsako API – kodai eilėje, apdorojami po vieną.
+	const scanQueue: string[] = [];
+	let scanning = false;
+
+	function scan() {
 		const code = scanCode.trim();
-		if (!code || busy) return;
-		busy = true;
 		scanCode = '';
-		try {
-			const r = await scanPurchaseOrder(poId, { code, receive_warehouse_id: receiveWhId });
-			rememberWarehouse();
-			apply(r.purchase_order);
-			const line = r.purchase_order.lines.find((l) => l.id === r.line_id);
-			scanLog = [{ ok: true, text: `${line?.sku ?? code} +${r.qty} → ${receiptText(r)}` }, ...scanLog].slice(0, 20);
-		} catch (e) {
-			scanLog = [{ ok: false, text: `${code}: ${errorText(e, 'nepavyko')}` }, ...scanLog].slice(0, 20);
-		} finally {
-			busy = false;
-			await tick();
-			scanInput?.focus();
+		if (!code) return;
+		scanQueue.push(code);
+		void drainScans();
+	}
+
+	async function drainScans() {
+		if (scanning) return;
+		scanning = true;
+		while (scanQueue.length) {
+			const code = scanQueue.shift() as string;
+			try {
+				const r = await scanPurchaseOrder(poId, { code, receive_warehouse_id: receiveWhId });
+				rememberWarehouse();
+				apply(r.purchase_order);
+				const line = r.purchase_order.lines.find((l) => l.id === r.line_id);
+				scanLog = [{ ok: true, text: `${line?.sku ?? code} +${r.qty} → ${receiptText(r)}` }, ...scanLog].slice(0, 20);
+			} catch (e) {
+				scanLog = [{ ok: false, text: `${code}: ${errorText(e, 'nepavyko')}` }, ...scanLog].slice(0, 20);
+			}
 		}
+		scanning = false;
+		await tick();
+		scanInput?.focus();
 	}
 
 	async function copyAll() {
@@ -305,7 +317,7 @@
 					class={`${inputClass} min-w-64 flex-1 font-mono`}
 					placeholder="Nuskanuokite EAN arba įveskite kodą ir Enter"
 					bind:value={scanCode}
-					onkeydown={(e) => e.key === 'Enter' && void scan()}
+					onkeydown={(e) => e.key === 'Enter' && scan()}
 				/>
 				{#if localWarehouses.length > 1}
 					<select class={inputClass} bind:value={receiveWhId} aria-label="Priimti į sandėlį">
