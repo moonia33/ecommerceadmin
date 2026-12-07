@@ -139,7 +139,12 @@
 	}
 
 	function rememberWarehouse() {
-		if (receiveWhId != null) localStorage.setItem(RECEIVE_WH_KEY, String(receiveWhId));
+		if (receiveWhId == null) return;
+		try {
+			localStorage.setItem(RECEIVE_WH_KEY, String(receiveWhId));
+		} catch {
+			// naršyklė neleidžia saugoti – priėmimas vis tiek įvyko
+		}
 	}
 
 	async function receiveManual() {
