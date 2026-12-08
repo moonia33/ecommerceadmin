@@ -1755,7 +1755,7 @@
 			{:else}
 				<ul class="max-h-96 divide-y divide-slate-100 overflow-y-auto">
 					{#each order.events as event}
-						{@const details = eventDetails(event)}
+						{@const details = eventDetails(event, order.totals.currency)}
 						<li class="px-5 py-3">
 							<div class="flex items-center justify-between gap-3">
 								<span class="text-sm font-medium text-slate-800">

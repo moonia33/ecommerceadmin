@@ -106,7 +106,7 @@ function primitive(v: unknown): string | null {
 }
 
 /** Žmogui suprantamos įvykio detalės (be techninių ID). */
-export function eventDetails(event: OpsAuditEvent): string[] {
+export function eventDetails(event: OpsAuditEvent, currency = 'EUR'): string[] {
 	const p = (event.payload ?? {}) as Record<string, unknown>;
 	const out: string[] = [];
 	const used = new Set<string>();
@@ -200,8 +200,8 @@ export function eventDetails(event: OpsAuditEvent): string[] {
 		const old = key === 'shipping_gross' ? p.old_shipping_gross : undefined;
 		out.push(
 			old !== undefined
-				? `${label}: ${formatMoney(old as string)} → ${formatMoney(p[key] as string)}`
-				: `${label}: ${formatMoney(p[key] as string)}`
+				? `${label}: ${formatMoney(old as string, currency)} → ${formatMoney(p[key] as string, currency)}`
+				: `${label}: ${formatMoney(p[key] as string, currency)}`
 		);
 		take(key, 'old_shipping_gross');
 	}
