@@ -168,19 +168,25 @@
 		};
 	}
 
+	// Rodomas tik paskutinės užklausos atsakymas (greitai perjungiant eiles).
+	let loadSeq = 0;
+
 	async function load(pageNum = page) {
+		const seq = ++loadSeq;
 		loading = true;
 		try {
 			loadQueues();
 			const res = await fetchOrders(currentParams(pageNum));
+			if (seq !== loadSeq) return;
 			orders = res.results;
 			total = res.total_count;
 			page = res.page;
 			selected = new Set();
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko įkelti užsakymų.');
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
