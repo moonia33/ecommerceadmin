@@ -28,6 +28,7 @@
 		fetchLockers,
 		fetchOrderAddresses,
 		fetchOrderDetail,
+		updateOrderSupplier,
 		generateLabelForShipment,
 		generateShipmentLabel,
 		markShipmentShipped,
@@ -78,6 +79,7 @@
 	let loading = $state(true);
 	let order = $state<OpsOrderDetail | null>(null);
 	let busy = $state(false);
+	let supNotes = $state('');
 
 	type ActionKind =
 		| 'confirm'
@@ -758,11 +760,26 @@
 		reconcile: 'Suderinti mokėjimą'
 	};
 
+	async function saveSupplierNotes() {
+		if (!order || busy) return;
+		busy = true;
+		try {
+			await updateOrderSupplier(order.id, { supplier_notes: supNotes });
+			pushToast('success', 'Tiekėjo pastabos išsaugotos.');
+			await load();
+		} catch (e) {
+			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko išsaugoti.');
+		} finally {
+			busy = false;
+		}
+	}
+
 	async function load() {
 		loading = true;
 		try {
 			const o = await fetchOrderDetail(orderId);
 			order = o;
+			supNotes = o.supplier_notes || '';
 			const [inv, ret] = await Promise.all([
 				fetchOrderInvoices(o.id).catch(() => [] as OpsInvoice[]),
 				fetchOrderReturns(o.id).catch(() => [] as OpsReturn[])
@@ -1157,8 +1174,22 @@
 			</div>
 			{#if order.supplier_notes}
 				<div class="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">
-					<p class="font-medium">Tiekėjo pastabos</p>
-					<p class="mt-1">{order.supplier_notes}</p>
+					<label class="font-medium" for="supplier-notes">Tiekėjo pastabos</label>
+					<textarea
+						id="supplier-notes"
+						class={`${inputClass} mt-1 min-h-[60px] bg-white text-slate-700`}
+						bind:value={supNotes}
+					></textarea>
+					{#if supNotes !== (order.supplier_notes || '')}
+						<button
+							type="button"
+							class="mt-2 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
+							disabled={busy}
+							onclick={() => void saveSupplierNotes()}
+						>
+							Išsaugoti
+						</button>
+					{/if}
 				</div>
 			{/if}
 		</section>
