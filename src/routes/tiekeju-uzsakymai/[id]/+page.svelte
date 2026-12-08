@@ -328,7 +328,12 @@
 					onkeydown={(e) => e.key === 'Enter' && scan()}
 				/>
 				{#if localWarehouses.length > 1}
-					<select class={inputClass} bind:value={receiveWhId} aria-label="Priimti į sandėlį">
+					<select
+						class={inputClass}
+						bind:value={receiveWhId}
+						onchange={rememberWarehouse}
+						aria-label="Priimti į sandėlį"
+					>
 						{#each localWarehouses as w (w.id)}
 							<option value={w.id}>{w.name || w.code}</option>
 						{/each}
