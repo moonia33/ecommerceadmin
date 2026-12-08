@@ -61,7 +61,6 @@
 	const PRIMARY: Record<string, string> = {
 		add_to_cart: 'Į tiekėjo krepšelį',
 		open_cart: 'Atidaryti krepšelį',
-		mark_ordered: 'Pažymėti užsakytu',
 		receive: 'Priimti prekes',
 		mark_shipped: 'Tiekėjas išsiuntė',
 		resolve_problem: 'Problema išspręsta'
@@ -124,13 +123,6 @@
 			void act(p, 'add-to-cart', {}, 'Įdėta į tiekėjo krepšelį');
 		} else if (a === 'open_cart' && p.cart_po_id) {
 			void goto(`/tiekeju-uzsakymai/${p.cart_po_id}`);
-		} else if (a === 'mark_ordered') {
-			void act(
-				p,
-				'mark-ordered',
-				{ supplier_reference: refEdits[p.id] ?? '', expected_date: dateEdits[p.id] || null },
-				'Pažymėta užsakyta'
-			);
 		} else if (a === 'receive') {
 			receivePart = p;
 			receiveQty = Object.fromEntries(
