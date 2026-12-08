@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { AlertTriangle, Check, ExternalLink, ShoppingCart } from '@lucide/svelte';
+	import { AlertTriangle, Check, ExternalLink, ShoppingCart, Truck } from '@lucide/svelte';
 	import Badge from './Badge.svelte';
 	import CopyText from './CopyText.svelte';
 	import Modal from './Modal.svelte';
 	import {
 		ApiError,
+		createPartialShipment,
+		fetchOrderDetail,
 		fulfillmentPartAction,
+		generateLabelForShipment,
 		updateFulfillmentPart,
 		type OpsFulfillmentPart,
 		type OpsFulfillmentPartAction,
@@ -57,6 +60,25 @@
 	let receiveQty = $state<Record<number, string>>({});
 	let problemPart = $state<OpsFulfillmentPart | null>(null);
 	let problemReason = $state('');
+	let shipPart = $state<OpsFulfillmentPart | null>(null);
+	let shipTracking = $state('');
+	let shipCarrier = $state('');
+	let partialOpen = $state(false);
+	let partialQty = $state<Record<number, string>>({});
+
+	// Mūsų siunčiamos (ne tiekėjo) eilutės: kiek dar neišsiųsta ir kiek jau galima siųsti.
+	const ourLines = $derived(
+		parts
+			.filter((p) => !DIRECT.includes(p.route) && p.status !== 'cancelled')
+			.flatMap((p) => p.lines)
+	);
+	const shippableLines = $derived(ourLines.filter((l) => l.qty_shippable > 0));
+	const shippableTotal = $derived(shippableLines.reduce((s, l) => s + l.qty_shippable, 0));
+	const unshippedTotal = $derived(
+		ourLines.reduce((s, l) => s + Math.max(l.qty - l.qty_shipped, 0), 0)
+	);
+	// Išimtis: dalį jau turime, likusios dar laukiama.
+	const canPartial = $derived(shippableTotal > 0 && unshippedTotal > shippableTotal);
 
 	const PRIMARY: Record<string, string> = {
 		add_to_cart: 'Į tiekėjo krepšelį',
@@ -138,8 +160,9 @@
 				p.lines.map((l) => [l.order_line_id, String(Math.max(l.qty - l.qty_received, 0))])
 			);
 		} else if (a === 'mark_shipped') {
-			if (confirm('Pažymėti, kad tiekėjas šią dalį išsiuntė klientui?'))
-				void act(p, 'mark-shipped', {}, 'Pažymėta išsiųsta');
+			shipPart = p;
+			shipTracking = p.shipment_tracking_number || '';
+			shipCarrier = '';
 		} else if (a === 'resolve_problem') {
 			void act(p, 'resolve-problem', {}, 'Problema išspręsta');
 		}
@@ -162,6 +185,71 @@
 			return;
 		}
 		if (await act(p, 'receive', { lines }, 'Prekės priimtos')) receivePart = null;
+	}
+
+	async function submitShipped() {
+		const p = shipPart;
+		if (!p) return;
+		const payload = { tracking_number: shipTracking.trim(), carrier_code: shipCarrier.trim() };
+		if (await act(p, 'mark-shipped', payload, 'Pažymėta išsiųsta')) shipPart = null;
+	}
+
+	async function supplierLabel(p: OpsFulfillmentPart) {
+		if (await act(p, 'supplier-label', {}, 'Etiketė tiekėjui sugeneruota')) return;
+		// Siunta galėjo būti sukurta ir nepavykus etiketei – parodom ją.
+		try {
+			onupdate(await fetchOrderDetail(order.id));
+		} catch {
+			/* klaida jau parodyta */
+		}
+	}
+
+	function openPartial() {
+		partialQty = Object.fromEntries(
+			shippableLines.map((l) => [l.order_line_id, String(l.qty_shippable)])
+		);
+		partialOpen = true;
+	}
+
+	async function submitPartial() {
+		const entered = shippableLines.map((l) => ({
+			order_line_id: l.order_line_id,
+			qty: Number(partialQty[l.order_line_id] || 0),
+			max: l.qty_shippable
+		}));
+		if (entered.some((l) => !Number.isInteger(l.qty) || l.qty < 0 || l.qty > l.max)) {
+			pushToast('error', 'Kiekis turi būti sveikas skaičius, ne didesnis nei turima.');
+			return;
+		}
+		const lines = entered
+			.filter((l) => l.qty > 0)
+			.map(({ order_line_id, qty }) => ({ order_line_id, qty }));
+		if (!lines.length) {
+			pushToast('error', 'Pasirinkite bent vieną prekę.');
+			return;
+		}
+		if (busy) return;
+		busy = true;
+		try {
+			const shipment = await createPartialShipment(order.id, lines);
+			try {
+				await generateLabelForShipment(shipment.id);
+				pushToast('success', `Siunta S${shipment.id} sukurta, etiketė sugeneruota`);
+			} catch (e) {
+				pushToast(
+					'error',
+					`Siunta S${shipment.id} sukurta, bet etiketės sugeneruoti nepavyko: ${
+						e instanceof ApiError ? e.message : 'klaida'
+					}`
+				);
+			}
+			partialOpen = false;
+			onupdate(await fetchOrderDetail(order.id));
+		} catch (e) {
+			pushToast('error', e instanceof ApiError ? e.message : 'Siuntos sukurti nepavyko.');
+		} finally {
+			busy = false;
+		}
 	}
 
 	async function submitProblem() {
@@ -200,6 +288,17 @@
 		</h2>
 		{#if fs}<Badge label={fs.label} tone={fs.tone} />{/if}
 		<span class="text-xs text-slate-500">Siunčiama kartu, kai turimos visos prekės.</span>
+		{#if canPartial}
+			<button
+				type="button"
+				class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+				disabled={busy}
+				onclick={openPartial}
+			>
+				<Truck size={14} />
+				Išsiųsti dalį dabar
+			</button>
+		{/if}
 	</div>
 	{#if parts.length === 0}
 		<p class="px-5 py-4 text-sm text-slate-500">Vykdymo dalių nėra.</p>
@@ -257,6 +356,16 @@
 									{PRIMARY[main]}
 								</button>
 							{/if}
+							{#if p.route === 'supplier_our_label' && !['shipped', 'cancelled'].includes(p.status)}
+								<button
+									type="button"
+									class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+									disabled={busy}
+									onclick={() => supplierLabel(p)}
+								>
+									{p.shipment_label_url ? 'Nauja etiketė tiekėjui' : 'Etiketė tiekėjui'}
+								</button>
+							{/if}
 							{#if p.next_actions.includes('report_problem')}
 								<button
 									type="button"
@@ -285,6 +394,28 @@
 							</li>
 						{/each}
 					</ol>
+
+					{#if p.shipment_id}
+						<div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+							<Truck size={13} />
+							<span>Siunta S{p.shipment_id}</span>
+							{#if p.shipment_tracking_number}
+								<CopyText text={p.shipment_tracking_number} mono />
+							{:else}
+								<span>sekimo nr. dar nėra</span>
+							{/if}
+							{#if p.shipment_label_url}
+								<a
+									href={p.shipment_label_url}
+									target="_blank"
+									rel="noreferrer noopener"
+									class="font-medium text-sky-700 hover:text-sky-900"
+								>
+									Etiketė PDF
+								</a>
+							{/if}
+						</div>
+					{/if}
 
 					{#if p.purchase_orders?.length}
 						<div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -372,6 +503,11 @@
 										class={`py-1 text-right font-semibold ${l.qty_received >= l.qty ? 'text-emerald-700' : 'text-slate-800'}`}
 									>
 										{p.route === 'own_stock' ? l.qty : `${l.qty_received} / ${l.qty}`}
+										{#if l.qty_shipped > 0 && !DIRECT.includes(p.route)}
+											<span class="block text-[11px] font-normal text-slate-500">
+												išsiųsta {l.qty_shipped}
+											</span>
+										{/if}
 									</td>
 								</tr>
 							{/each}
@@ -470,6 +606,94 @@
 			onclick={submitProblem}
 		>
 			Pažymėti
+		</button>
+	{/snippet}
+</Modal>
+
+<Modal
+	bind:open={
+		() => shipPart !== null,
+		(v) => {
+			if (!v) shipPart = null;
+		}
+	}
+	title="Tiekėjas išsiuntė"
+	subtitle={shipPart ? shipPart.warehouse_name || shipPart.warehouse_code : ''}
+>
+	<p class="mb-3 text-sm text-slate-500">
+		Sekimo nr. iš karto matys klientas. Jei tiekėjas jo nedavė, palikite tuščią.
+	</p>
+	<div class="grid gap-3 sm:grid-cols-2">
+		<label class="block text-sm font-medium text-slate-700">
+			Sekimo nr.
+			<input class={`${inputClass} mt-1 w-full font-mono`} bind:value={shipTracking} />
+		</label>
+		<label class="block text-sm font-medium text-slate-700">
+			Kurjeris
+			<input
+				class={`${inputClass} mt-1 w-full`}
+				placeholder="pvz. DPD, Omniva, GLS"
+				bind:value={shipCarrier}
+			/>
+		</label>
+	</div>
+	{#snippet footer()}
+		<button
+			type="button"
+			class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+			onclick={() => (shipPart = null)}
+		>
+			Atšaukti
+		</button>
+		<button
+			type="button"
+			class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+			disabled={busy}
+			onclick={submitShipped}
+		>
+			Pažymėti išsiųsta
+		</button>
+	{/snippet}
+</Modal>
+
+<Modal bind:open={partialOpen} title="Išsiųsti dalį dabar" subtitle="Atskira siunta su savo etikete">
+	<p class="mb-3 text-sm text-slate-500">
+		Pasirinkite, kiek jau turimų prekių siųsti dabar. Likusios lauks ir bus išsiųstos atskirai.
+	</p>
+	<ul class="max-h-[55vh] space-y-2 overflow-y-auto">
+		{#each shippableLines as l (l.order_line_id)}
+			<li class="flex items-center justify-between gap-3 text-sm">
+				<span class="min-w-0 truncate">
+					<span class="font-mono text-xs text-slate-500">{l.sku}</span>
+					{l.name}
+					<span class="text-xs text-slate-400">(turima {l.qty_shippable})</span>
+				</span>
+				<input
+					type="number"
+					min="0"
+					max={l.qty_shippable}
+					class={`${inputClass} w-20 text-right`}
+					bind:value={partialQty[l.order_line_id]}
+					aria-label={`Siųsti ${l.sku}`}
+				/>
+			</li>
+		{/each}
+	</ul>
+	{#snippet footer()}
+		<button
+			type="button"
+			class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+			onclick={() => (partialOpen = false)}
+		>
+			Atšaukti
+		</button>
+		<button
+			type="button"
+			class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+			disabled={busy}
+			onclick={submitPartial}
+		>
+			Sukurti siuntą ir etiketę
 		</button>
 	{/snippet}
 </Modal>

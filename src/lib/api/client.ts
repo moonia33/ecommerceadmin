@@ -202,6 +202,9 @@ export type OpsFulfillmentPartLine = {
 	trade_pack_qty: number | null;
 	qty: number;
 	qty_received: number;
+	qty_shipped: number;
+	/** Kiek jau turime ir galime išsiųsti dabar („Išsiųsti dalį dabar“). */
+	qty_shippable: number;
 };
 
 export type OpsFulfillmentPart = {
@@ -227,6 +230,10 @@ export type OpsFulfillmentPart = {
 	cart_po_id: number | null;
 	cart_po_number: string;
 	purchase_orders: { id: number; number: string; status: string }[];
+	/** Tiekėjo siunčiamos dalies siunta. */
+	shipment_id: number | null;
+	shipment_tracking_number: string;
+	shipment_label_url: string;
 	lines: OpsFulfillmentPartLine[];
 };
 
@@ -237,7 +244,8 @@ export type OpsFulfillmentPartAction =
 	| 'mark-shipped'
 	| 'report-problem'
 	| 'resolve-problem'
-	| 'set-route';
+	| 'set-route'
+	| 'supplier-label';
 
 export type OpsOrderQueue =
 	| 'to_order'
@@ -262,6 +270,9 @@ export type OpsShipmentRow = {
 	order_id: number;
 	kind: 'outbound' | 'return';
 	status: string;
+	/** Tiekėjo siunčiama dalis; tuščios eilutės = siunta veža viską. */
+	fulfillment_part_id: number | null;
+	lines: { order_line_id: number; sku: string; name: string; qty: number }[];
 	shipping_method: string;
 	carrier_code: string;
 	carrier_shipment_id: string;
@@ -805,6 +816,8 @@ export function fulfillmentPartAction(
 		expected_date?: string | null;
 		reason?: string;
 		route?: string;
+		tracking_number?: string;
+		carrier_code?: string;
 		lines?: { order_line_id: number; qty: number }[];
 	} = {}
 ): Promise<OpsOrderDetail> {
@@ -1130,6 +1143,14 @@ export function createShipment(
 	}
 ): Promise<OpsShipmentRow> {
 	return post<OpsShipmentRow>(`/api/v1/ops/orders/${orderId}/shipments`, payload);
+}
+
+/** „Išsiųsti dalį dabar“: siunta tik su pasirinktomis, jau turimomis prekėmis. */
+export function createPartialShipment(
+	orderId: number | string,
+	lines: { order_line_id: number; qty: number }[]
+): Promise<OpsShipmentRow> {
+	return post<OpsShipmentRow>(`/api/v1/ops/orders/${orderId}/shipments/partial`, { lines });
 }
 
 export function updateShipment(
