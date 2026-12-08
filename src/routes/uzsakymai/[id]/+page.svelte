@@ -72,6 +72,7 @@
 	} from '#lib/api/client';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/format';
 	import { eventKindLabel, eventNameLabel, shippingMethodLabel } from '#lib/labels';
+	import { eventDetails } from '#lib/eventDetails';
 	import { pushToast } from '#lib/stores/toasts.svelte';
 
 	const orderId = $derived(page.params.id ?? '');
@@ -1689,19 +1690,29 @@
 					{#each order.payments as payment}
 						<div class="px-5 py-3.5">
 							<div class="flex flex-wrap items-center justify-between gap-2">
-								<div>
-									<span class="font-medium text-slate-900">#{payment.id}</span>
-									<span class="ml-2 text-sm text-slate-500">{payment.provider}</span>
+								<div class="min-w-0">
+									<span class="font-medium text-slate-900">
+										{payment.bank_name || payment.provider_label || payment.provider}
+									</span>
+									{#if payment.bank_name}
+										<span class="ml-1.5 text-xs text-slate-400">
+											per {payment.provider_label || payment.provider}
+										</span>
+									{/if}
+									<span class="ml-1.5 text-xs text-slate-400">#{payment.id}</span>
 								</div>
 								<StatusBadge kind="payment" value={payment.status} />
 							</div>
 							<p class="mt-1 text-sm text-slate-600">
 								{formatMoney(payment.amount_gross, payment.currency)} ·
 								{formatDateTime(payment.created_at)}
-								{#if payment.external_id}
-									· <span class="text-xs text-slate-400">ext: {payment.external_id}</span>
+								{#if payment.payer_iban}
+									· <span class="text-xs text-slate-500">{payment.payer_iban}</span>
 								{/if}
 							</p>
+							{#if payment.external_id}
+								<p class="mt-0.5 text-xs break-all text-slate-400">ID: {payment.external_id}</p>
+							{/if}
 							<div class="mt-2 flex flex-wrap gap-2">
 								<button
 									type="button"
@@ -1744,6 +1755,7 @@
 			{:else}
 				<ul class="max-h-96 divide-y divide-slate-100 overflow-y-auto">
 					{#each order.events as event}
+						{@const details = eventDetails(event)}
 						<li class="px-5 py-3">
 							<div class="flex items-center justify-between gap-3">
 								<span class="text-sm font-medium text-slate-800">
@@ -1755,10 +1767,22 @@
 								{formatDateTime(event.created_at)}
 								{#if event.actor_label}· {event.actor_label}{/if}
 							</p>
+							{#if details.length > 0}
+								<ul class="mt-1.5 space-y-0.5 text-sm text-slate-600">
+									{#each details as line}
+										<li class="break-words">{line}</li>
+									{/each}
+								</ul>
+							{/if}
 							{#if event.payload && Object.keys(event.payload).length > 0}
-								<p class="mt-1 rounded-lg bg-slate-50 px-2.5 py-1.5 font-mono text-xs break-all text-slate-500">
-									{JSON.stringify(event.payload)}
-								</p>
+								<details class="mt-1 text-xs text-slate-400">
+									<summary class="cursor-pointer select-none hover:text-slate-600">
+										Techninė informacija
+									</summary>
+									<p class="mt-1 rounded-lg bg-slate-50 px-2.5 py-1.5 font-mono break-all text-slate-500">
+										{JSON.stringify(event.payload)}
+									</p>
+								</details>
 							{/if}
 						</li>
 					{/each}
