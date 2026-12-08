@@ -8,7 +8,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import CopyText from '#lib/components/CopyText.svelte';
-	import { goto, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import {
 		ApiError,
 		createOrder,
@@ -140,6 +140,7 @@
 
 	function selectQueue(next: OpsOrderQueue | '') {
 		queue = next;
+		viewMode = 'orders';
 		const url = new URL(window.location.href);
 		if (next) url.searchParams.set('queue', next);
 		else url.searchParams.delete('queue');
@@ -260,8 +261,16 @@
 
 	onMount(() => {
 		fetchWarehouses().then((w) => (warehouses = w)).catch(() => {});
-		const initial = new URL(window.location.href).searchParams.get('queue') ?? '';
-		if ((QUEUES as string[]).includes(initial)) queue = initial as OpsOrderQueue;
+	});
+
+	// Ir pirmas atidarymas, ir paspaudimas „Užsakymai“ meniu (?queue= dingsta) sinchronizuoja eilę.
+	let loadedOnce = false;
+	afterNavigate(({ to }) => {
+		const fromUrl = to?.url.searchParams.get('queue') ?? '';
+		const next = (QUEUES as string[]).includes(fromUrl) ? (fromUrl as OpsOrderQueue) : '';
+		if (loadedOnce && next === queue) return;
+		loadedOnce = true;
+		queue = next;
 		void load(1);
 	});
 
