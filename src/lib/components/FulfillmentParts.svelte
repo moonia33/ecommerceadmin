@@ -194,8 +194,14 @@
 		if (await act(p, 'mark-shipped', payload, 'Pažymėta išsiųsta')) shipPart = null;
 	}
 
-	function supplierLabel(p: OpsFulfillmentPart) {
-		void act(p, 'supplier-label', {}, 'Etiketė tiekėjui sugeneruota');
+	async function supplierLabel(p: OpsFulfillmentPart) {
+		if (await act(p, 'supplier-label', {}, 'Etiketė tiekėjui sugeneruota')) return;
+		// Siunta galėjo būti sukurta ir nepavykus etiketei – parodom ją.
+		try {
+			onupdate(await fetchOrderDetail(order.id));
+		} catch {
+			/* klaida jau parodyta */
+		}
 	}
 
 	function openPartial() {
