@@ -65,7 +65,8 @@
 		sending = true;
 		try {
 			const res = await sendTestEmail(selected, { language_code: lang, to_email: toEmail.trim() });
-			pushToast('success', `Bandomasis laiškas išsiųstas: ${res.to_email}`);
+			if (res.ok) pushToast('success', `Bandomasis laiškas įtrauktas į siuntimo eilę: ${res.to_email}`);
+			else pushToast('error', 'Nepavyko išsiųsti.');
 		} catch (e) {
 			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko išsiųsti.');
 		} finally {
