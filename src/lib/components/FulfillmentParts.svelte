@@ -61,6 +61,7 @@
 	const PRIMARY: Record<string, string> = {
 		add_to_cart: 'Į tiekėjo krepšelį',
 		open_cart: 'Atidaryti krepšelį',
+		mark_ordered: 'Pažymėti užsakytu',
 		receive: 'Priimti prekes',
 		mark_shipped: 'Tiekėjas išsiuntė',
 		resolve_problem: 'Problema išspręsta'
@@ -123,6 +124,14 @@
 			void act(p, 'add-to-cart', {}, 'Įdėta į tiekėjo krepšelį');
 		} else if (a === 'open_cart' && p.cart_po_id) {
 			void goto(`/tiekeju-uzsakymai/${p.cart_po_id}`);
+		} else if (a === 'mark_ordered') {
+			// Tik kai krepšelis negalimas (nėra tiekėjo ar varianto).
+			void act(
+				p,
+				'mark-ordered',
+				{ supplier_reference: refEdits[p.id] ?? '', expected_date: dateEdits[p.id] || null },
+				'Pažymėta užsakyta'
+			);
 		} else if (a === 'receive') {
 			receivePart = p;
 			receiveQty = Object.fromEntries(
@@ -295,7 +304,7 @@
 						</div>
 					{/if}
 
-					{#if p.route !== 'own_stock' && !['to_order', 'shipped', 'cancelled'].includes(p.status)}
+					{#if p.route !== 'own_stock' && !['shipped', 'cancelled'].includes(p.status) && (p.status !== 'to_order' || main === 'mark_ordered')}
 						<div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
 							<input
 								class={`${inputClass} w-48`}
@@ -309,16 +318,18 @@
 								bind:value={dateEdits[p.id]}
 								aria-label="Laukiama data"
 							/>
-							<button
-								type="button"
-								class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-								disabled={busy ||
-									((refEdits[p.id] ?? '') === p.supplier_reference &&
-										(dateEdits[p.id] ?? '') === p.expected_date)}
-								onclick={() => saveDetails(p)}
-							>
-								Išsaugoti
-							</button>
+							{#if p.status !== 'to_order'}
+								<button
+									type="button"
+									class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+									disabled={busy ||
+										((refEdits[p.id] ?? '') === p.supplier_reference &&
+											(dateEdits[p.id] ?? '') === p.expected_date)}
+									onclick={() => saveDetails(p)}
+								>
+									Išsaugoti
+								</button>
+							{/if}
 						</div>
 					{:else if p.supplier_reference}
 						<p class="mt-2 text-xs text-slate-500">Tiekėjo nr.: {p.supplier_reference}</p>
