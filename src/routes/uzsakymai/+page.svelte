@@ -273,7 +273,7 @@
 	// Eilė sinchronizuojama su ?queue= (pirmas atidarymas ir paspaudimas „Užsakymai“ meniu).
 	let loadedOnce = false;
 	$effect(() => {
-		const fromUrl = appPage.url.searchParams.get('queue') ?? '';
+		const fromUrl = (appPage.shallow?.url ?? appPage.url).searchParams.get('queue') ?? '';
 		const next = (QUEUES as string[]).includes(fromUrl) ? (fromUrl as OpsOrderQueue) : '';
 		untrack(() => {
 			if (loadedOnce && next === queue) return;
