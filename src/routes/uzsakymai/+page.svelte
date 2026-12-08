@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { CheckSquare, ChevronDown, Filter, PackageOpen, RotateCcw, Search, Tag } from '@lucide/svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Modal from '#lib/components/Modal.svelte';
@@ -8,7 +8,8 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import CopyText from '#lib/components/CopyText.svelte';
-	import { afterNavigate, goto, replaceState } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
+	import { page as appPage } from '$app/state';
 	import {
 		ApiError,
 		createOrder,
@@ -263,15 +264,17 @@
 		fetchWarehouses().then((w) => (warehouses = w)).catch(() => {});
 	});
 
-	// Ir pirmas atidarymas, ir paspaudimas „Užsakymai“ meniu (?queue= dingsta) sinchronizuoja eilę.
+	// Eilė sinchronizuojama su ?queue= (pirmas atidarymas ir paspaudimas „Užsakymai“ meniu).
 	let loadedOnce = false;
-	afterNavigate(({ to }) => {
-		const fromUrl = to?.url.searchParams.get('queue') ?? '';
+	$effect(() => {
+		const fromUrl = appPage.url.searchParams.get('queue') ?? '';
 		const next = (QUEUES as string[]).includes(fromUrl) ? (fromUrl as OpsOrderQueue) : '';
-		if (loadedOnce && next === queue) return;
-		loadedOnce = true;
-		queue = next;
-		void load(1);
+		untrack(() => {
+			if (loadedOnce && next === queue) return;
+			loadedOnce = true;
+			queue = next;
+			void load(1);
+		});
 	});
 
 	const selectClass =
