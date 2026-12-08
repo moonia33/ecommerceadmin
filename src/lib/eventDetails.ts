@@ -68,6 +68,26 @@ const KEY_LABEL: Record<string, string> = {
 	provider: 'Mokėjimo būdas'
 };
 
+const FIELD_LABEL: Record<string, string> = {
+	shipping_method: 'pristatymo būdas',
+	tracking_number: 'sekimo nr.',
+	carrier_shipment_id: 'vežėjo siuntos nr.',
+	status: 'būsena',
+	kind: 'tipas',
+	notes: 'pastabos',
+	supplier_reference: 'tiekėjo užsakymo nr.',
+	supplier_notes: 'tiekėjo pastabos',
+	supplier_reservation_status: 'rezervacijos būsena',
+	expected_date: 'laukiama data',
+	pickup_point: 'paštomatas',
+	address: 'adresas'
+};
+
+const SHIPMENT_KIND: Record<string, string> = {
+	outbound: 'Siunta klientui',
+	return: 'Grąžinimas siuntėjui'
+};
+
 const MONEY_LABEL: Record<string, string> = {
 	amount_gross: 'Suma',
 	gross: 'Suma',
@@ -192,7 +212,7 @@ export function eventDetails(event: OpsAuditEvent, currency = 'EUR'): string[] {
 		take('merged_into_order_id');
 	}
 	if (Array.isArray(p.fields) && p.fields.length) {
-		out.push(`Pakeista: ${(p.fields as string[]).join(', ')}`);
+		out.push(`Pakeista: ${(p.fields as string[]).map((f) => FIELD_LABEL[f] ?? f).join(', ')}`);
 		take('fields');
 	}
 	for (const [key, label] of Object.entries(MONEY_LABEL)) {
@@ -204,6 +224,10 @@ export function eventDetails(event: OpsAuditEvent, currency = 'EUR'): string[] {
 				: `${label}: ${formatMoney(p[key] as string, currency)}`
 		);
 		take(key, 'old_shipping_gross');
+	}
+	if (typeof p.kind === 'string' && SHIPMENT_KIND[p.kind]) {
+		out.push(SHIPMENT_KIND[p.kind]);
+		take('kind');
 	}
 	if (p.note) {
 		out.push(`Pastaba: ${p.note}`);
