@@ -1307,6 +1307,9 @@ export type OpsWarehouse = {
 	name: string;
 	kind: string;
 	country_code: string;
+	fulfillment_route?: string;
+	effective_fulfillment_route?: string;
+	supplier_search_url?: string;
 };
 
 let _whCache: { ts: number; data: OpsWarehouse[] } | null = null;
@@ -1766,4 +1769,169 @@ export function saveActivity(id: number | null, payload: ActivityIn): Promise<Ac
 
 export function uploadActivityImage(id: number, file: File): Promise<ActivityDetail> {
 	return upload<ActivityDetail>(`/api/v1/ops/catalog/activities/${id}/image`, file);
+}
+
+// --- Užsakymai tiekėjams (PO) ---
+
+export type OpsDemandOrder = {
+	order_id: number;
+	order_line_id: number;
+	qty: number;
+	route: string;
+	paid_at: string;
+};
+
+export type OpsToOrderItem = {
+	variant_id: number | null;
+	sku: string;
+	name: string;
+	supplier_code: string;
+	order_code: string;
+	barcode: string;
+	trade_pack_qty: number | null;
+	unit_cost_eur: string | null;
+	qty_needed: number;
+	search_url: string;
+	orders: OpsDemandOrder[];
+};
+
+export type OpsToOrderGroup = {
+	warehouse_id: number | null;
+	warehouse_code: string;
+	warehouse_name: string;
+	supplier_search_url: string;
+	items_count: number;
+	qty_total: number;
+	copy_text: string;
+	items: OpsToOrderItem[];
+};
+
+export type OpsPODemand = {
+	order_id: number;
+	order_line_id: number;
+	qty: number;
+	qty_received: number;
+};
+
+export type OpsPOLine = {
+	id: number;
+	variant_id: number;
+	sku: string;
+	name: string;
+	supplier_code: string;
+	order_code: string;
+	barcode: string;
+	pack_barcode: string;
+	trade_pack_qty: number | null;
+	qty_ordered: number;
+	qty_received: number;
+	qty_for_orders: number;
+	qty_for_stock: number;
+	unit_cost_eur: string | null;
+	search_url: string;
+	demands: OpsPODemand[];
+};
+
+export type OpsPurchaseOrder = {
+	id: number;
+	number: string;
+	status: string;
+	warehouse_id: number;
+	warehouse_code: string;
+	warehouse_name: string;
+	supplier_reference: string;
+	expected_date: string;
+	is_overdue: boolean;
+	notes: string;
+	ordered_at: string;
+	received_at: string;
+	cancelled_at: string;
+	created_at: string;
+	lines_count: number;
+	qty_ordered: number;
+	qty_received: number;
+	total_cost_eur: string | null;
+	order_ids: number[];
+	copy_text: string;
+	lines: OpsPOLine[];
+};
+
+export type OpsPOReceipt = {
+	purchase_order: OpsPurchaseOrder;
+	line_id: number | null;
+	qty: number;
+	allocated: { order_id: number; order_line_id: number; sku: string; qty: number }[];
+	to_stock: { sku: string; qty: number; warehouse_code: string }[];
+};
+
+export function fetchToOrder(params: QueryParams = {}): Promise<{ groups: OpsToOrderGroup[] }> {
+	return get('/api/v1/ops/purchasing/to-order', params);
+}
+
+export function fetchPurchaseOrders(params: QueryParams = {}): Promise<Paged<OpsPurchaseOrder>> {
+	return get('/api/v1/ops/purchase-orders', params);
+}
+
+export function fetchPurchaseOrder(id: number | string): Promise<OpsPurchaseOrder> {
+	return get(`/api/v1/ops/purchase-orders/${id}`);
+}
+
+export function createPurchaseOrder(payload: {
+	warehouse_id: number;
+	lines?: { variant_id: number; qty?: number | null; unit_cost_eur?: string | null }[] | null;
+	link_demand?: boolean;
+	supplier_reference?: string;
+	expected_date?: string | null;
+	notes?: string;
+}): Promise<OpsPurchaseOrder> {
+	return post('/api/v1/ops/purchase-orders', payload);
+}
+
+export function updatePurchaseOrder(
+	id: number | string,
+	payload: {
+		supplier_reference?: string;
+		expected_date?: string | null;
+		clear_expected_date?: boolean;
+		notes?: string;
+	}
+): Promise<OpsPurchaseOrder> {
+	return patch(`/api/v1/ops/purchase-orders/${id}`, payload);
+}
+
+export function addPurchaseOrderLine(
+	id: number | string,
+	payload: { variant_id: number; qty: number; unit_cost_eur?: string | null }
+): Promise<OpsPurchaseOrder> {
+	return post(`/api/v1/ops/purchase-orders/${id}/lines`, payload);
+}
+
+export function updatePurchaseOrderLine(
+	id: number | string,
+	lineId: number,
+	payload: { qty?: number; unit_cost_eur?: string | null; clear_unit_cost?: boolean }
+): Promise<OpsPurchaseOrder> {
+	return patch(`/api/v1/ops/purchase-orders/${id}/lines/${lineId}`, payload);
+}
+
+export function purchaseOrderAction(
+	id: number | string,
+	action: 'mark-ordered' | 'cancel',
+	payload: { supplier_reference?: string; expected_date?: string | null } = {}
+): Promise<OpsPurchaseOrder> {
+	return post(`/api/v1/ops/purchase-orders/${id}/actions/${action}`, payload);
+}
+
+export function receivePurchaseOrder(
+	id: number | string,
+	payload: { lines: { line_id: number; qty: number }[]; receive_warehouse_id?: number | null; note?: string }
+): Promise<OpsPOReceipt> {
+	return post(`/api/v1/ops/purchase-orders/${id}/receive`, payload);
+}
+
+export function scanPurchaseOrder(
+	id: number | string,
+	payload: { code: string; qty?: number; receive_warehouse_id?: number | null }
+): Promise<OpsPOReceipt> {
+	return post(`/api/v1/ops/purchase-orders/${id}/scan`, payload);
 }
