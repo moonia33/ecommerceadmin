@@ -315,8 +315,9 @@
 		</section>
 	</div>
 
-	{#if open}
+	{#if open || scanLog.length}
 		<section class="mt-4 rounded-2xl border border-sky-200 bg-sky-50/50 p-4 shadow-sm">
+			{#if open}
 			<div class="flex flex-wrap items-center gap-3">
 				<ScanBarcode size={20} class="text-sky-700" />
 				<input
@@ -338,6 +339,7 @@
 				Kiekvienas nuskaitymas = 1 vnt. (pakuotės EAN = visa pakuotė). Prekės pirmiausia skiriamos
 				laukiantiems užsakymams, likutis – į sandėlį.
 			</p>
+			{/if}
 			{#if scanLog.length}
 				<ul class="mt-2 space-y-0.5 text-sm">
 					{#each scanLog as entry, i (i)}
