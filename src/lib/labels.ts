@@ -169,7 +169,7 @@ export function shippingMethodLabel(value: string): string {
 }
 
 export const PURCHASE_ORDER_STATUS: Record<string, LabelDef> = {
-	draft: { label: 'Juodraštis', tone: 'slate' },
+	draft: { label: 'Krepšelis (nepaleista)', tone: 'amber' },
 	ordered: { label: 'Užsakyta, laukiama', tone: 'sky' },
 	partially_received: { label: 'Gauta dalis', tone: 'violet' },
 	received: { label: 'Gauta', tone: 'emerald' },

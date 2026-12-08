@@ -639,6 +639,14 @@
 										<StatusBadge kind="fulfillmentStatus" value={order.fulfillment_status} />
 									</div>
 								{/if}
+								{#if order.in_supplier_cart}
+									<span
+										class="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset"
+										title="Prekės tiekėjo krepšelyje, užsakymas tiekėjui dar nepaleistas"
+									>
+										Krepšelyje (nepaleista)
+									</span>
+								{/if}
 							</td>
 							<td class="px-3 py-3"><StatusBadge kind="payment" value={order.payment_status} /></td>
 							<td class="px-3 py-3">

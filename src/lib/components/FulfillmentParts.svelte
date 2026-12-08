@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { AlertTriangle, Check, ExternalLink } from '@lucide/svelte';
+	import { goto } from '$app/navigation';
+	import { AlertTriangle, Check, ExternalLink, ShoppingCart } from '@lucide/svelte';
 	import Badge from './Badge.svelte';
 	import CopyText from './CopyText.svelte';
 	import Modal from './Modal.svelte';
@@ -58,6 +59,8 @@
 	let problemReason = $state('');
 
 	const PRIMARY: Record<string, string> = {
+		add_to_cart: 'Į tiekėjo krepšelį',
+		open_cart: 'Atidaryti krepšelį',
 		mark_ordered: 'Pažymėti užsakytu',
 		receive: 'Priimti prekes',
 		mark_shipped: 'Tiekėjas išsiuntė',
@@ -74,8 +77,10 @@
 		const last = DIRECT.includes(p.route)
 			? { label: 'Tiekėjas išsiuntė', done: p.status === 'shipped', at: p.shipped_at }
 			: { label: 'Gauta mūsų sandėlyje', done: p.status === 'in_warehouse', at: p.received_at };
+		const inCart = ordered || (!!p.cart_po_id && p.qty_uncovered === 0);
 		return [
 			{ label: 'Reikia užsakyti', done: true, at: '' },
+			{ label: 'Tiekėjo krepšelyje', done: inCart, at: '' },
 			{ label: 'Užsakyta', done: ordered || !!p.ordered_at, at: p.ordered_at },
 			last
 		];
@@ -115,7 +120,11 @@
 
 	function primary(p: OpsFulfillmentPart) {
 		const a = p.next_actions[0];
-		if (a === 'mark_ordered') {
+		if (a === 'add_to_cart') {
+			void act(p, 'add-to-cart', {}, 'Įdėta į tiekėjo krepšelį');
+		} else if (a === 'open_cart' && p.cart_po_id) {
+			void goto(`/tiekeju-uzsakymai/${p.cart_po_id}`);
+		} else if (a === 'mark_ordered') {
 			void act(
 				p,
 				'mark-ordered',
@@ -276,7 +285,25 @@
 						{/each}
 					</ol>
 
-					{#if p.route !== 'own_stock' && !['shipped', 'cancelled'].includes(p.status)}
+					{#if p.purchase_orders?.length}
+						<div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+							<ShoppingCart size={13} />
+							{#each p.purchase_orders as po (po.id)}
+								<a
+									href={`/tiekeju-uzsakymai/${po.id}`}
+									class={`rounded-md px-2 py-0.5 font-medium ring-1 ring-inset ${po.status === 'draft' ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-sky-50 text-sky-700 ring-sky-200'}`}
+								>
+									{po.number}
+									{po.status === 'draft' ? '· krepšelyje, nepaleista' : ''}
+								</a>
+							{/each}
+							{#if p.status === 'to_order' && p.qty_uncovered > 0}
+								<span class="text-amber-700">dar neįdėta {p.qty_uncovered} vnt.</span>
+							{/if}
+						</div>
+					{/if}
+
+					{#if p.route !== 'own_stock' && !['to_order', 'shipped', 'cancelled'].includes(p.status)}
 						<div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
 							<input
 								class={`${inputClass} w-48`}
@@ -290,18 +317,16 @@
 								bind:value={dateEdits[p.id]}
 								aria-label="Laukiama data"
 							/>
-							{#if p.status !== 'to_order'}
-								<button
-									type="button"
-									class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-									disabled={busy ||
-										((refEdits[p.id] ?? '') === p.supplier_reference &&
-											(dateEdits[p.id] ?? '') === p.expected_date)}
-									onclick={() => saveDetails(p)}
-								>
-									Išsaugoti
-								</button>
-							{/if}
+							<button
+								type="button"
+								class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+								disabled={busy ||
+									((refEdits[p.id] ?? '') === p.supplier_reference &&
+										(dateEdits[p.id] ?? '') === p.expected_date)}
+								onclick={() => saveDetails(p)}
+							>
+								Išsaugoti
+							</button>
 						</div>
 					{:else if p.supplier_reference}
 						<p class="mt-2 text-xs text-slate-500">Tiekėjo nr.: {p.supplier_reference}</p>

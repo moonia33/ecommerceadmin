@@ -51,6 +51,8 @@
 	const open = $derived(!!po && OPEN.includes(po.status));
 	const canCancel = $derived(!!po && ['draft', 'ordered'].includes(po.status) && po.qty_received === 0);
 	const status = $derived(purchaseOrderStatusLabel(po?.status ?? ''));
+	const cartAgeDays = (iso: string) =>
+		Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 	const receiveTotal = $derived(
 		Object.values(receiveQty).reduce((s, v) => s + (Number.parseInt(v, 10) || 0), 0)
 	);
@@ -124,7 +126,7 @@
 				});
 				return purchaseOrderAction(poId, 'mark-ordered');
 			},
-			'Pažymėta kaip užsakyta',
+			'Užsakymas tiekėjui paleistas',
 			{ info: true }
 		);
 
@@ -261,7 +263,12 @@
 {#if loading && !po}
 	<Spinner />
 {:else if po}
-	<PageHeader title={po.number} subtitle={po.warehouse_name || po.warehouse_code}>
+	<PageHeader
+		title={po.status === 'draft' ? `Tiekėjo krepšelis ${po.number}` : po.number}
+		subtitle={po.status === 'draft'
+			? `${po.warehouse_name || po.warehouse_code} · kaupiamas ${cartAgeDays(po.created_at)} d. Prekės iš naujų užsakymų pridedamos čia. Kai užsakysite pas tiekėją – spauskite „Paleisti užsakymą“.`
+			: po.warehouse_name || po.warehouse_code}
+	>
 		{#snippet actions()}
 			<Badge label={status.label} tone={status.tone} />
 			{#if po?.is_overdue}<Badge label="vėluoja" tone="rose" />{/if}
@@ -270,7 +277,7 @@
 			</button>
 			{#if po?.status === 'draft'}
 				<button type="button" class={btnPrimary} disabled={busy} onclick={() => void markOrdered()}>
-					<Send size={15} /> Pažymėti užsakytu
+					<Send size={15} /> Paleisti užsakymą
 				</button>
 			{/if}
 			{#if canCancel}

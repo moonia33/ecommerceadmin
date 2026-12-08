@@ -57,7 +57,6 @@
 		updateOrderAddress,
 		updateOrderLine,
 		updateOrderShipping,
-		updateOrderSupplier,
 		updateShipment,
 		type OpsCustomerAddress,
 		type OpsInvoice,
@@ -123,10 +122,6 @@
 	let collectMethod = $state<'montonio' | 'bank_transfer'>('montonio');
 	let collectSendEmail = $state(true);
 
-	let supplierModalOpen = $state(false);
-	let supStatus = $state('');
-	let supRef = $state('');
-	let supNotes = $state('');
 
 	let addressModalOpen = $state(false);
 	let savedAddresses = $state<OpsCustomerAddress[]>([]);
@@ -763,33 +758,6 @@
 		reconcile: 'Suderinti mokėjimą'
 	};
 
-	function openSupplier() {
-		if (!order) return;
-		supStatus = order.supplier_reservation_status || 'not_needed';
-		supRef = order.supplier_reference || '';
-		supNotes = order.supplier_notes || '';
-		supplierModalOpen = true;
-	}
-
-	async function saveSupplier() {
-		if (!order || busy) return;
-		busy = true;
-		try {
-			await updateOrderSupplier(order.id, {
-				supplier_reservation_status: supStatus,
-				supplier_reference: supRef.trim(),
-				supplier_notes: supNotes
-			});
-			pushToast('success', 'Tiekėjo rezervacija atnaujinta.');
-			supplierModalOpen = false;
-			await load();
-		} catch (e) {
-			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko išsaugoti.');
-		} finally {
-			busy = false;
-		}
-	}
-
 	async function load() {
 		loading = true;
 		try {
@@ -898,14 +866,6 @@
 				</p>
 				<div class="mt-2 flex flex-wrap gap-2">
 					<StatusBadge kind="fulfillment" value={order.fulfillment_mode} />
-					<button
-						type="button"
-						class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600 ring-1 ring-slate-300 ring-inset hover:bg-slate-200"
-						onclick={openSupplier}
-						title="Keisti tiekėjo rezervaciją"
-					>
-						Tiekėjo rezervacija: {order.supplier_reservation_status || '—'}
-					</button>
 					{#if order.supplier_reference}
 						<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600 ring-1 ring-slate-300 ring-inset">
 							Tiekėjo ref.: {order.supplier_reference}
@@ -2258,57 +2218,6 @@
 	{/snippet}
 </Modal>
 
-<Modal
-	bind:open={
-		() => supplierModalOpen,
-		(v) => {
-			if (!v) supplierModalOpen = false;
-		}
-	}
-	title="Tiekėjo rezervacija"
-	subtitle={`Užsakymas #${order?.id ?? ''}`}
->
-	<label class="block text-sm font-medium text-slate-700">
-		Būsena
-		<select class={`${inputClass} mt-1`} bind:value={supStatus}>
-			<option value="not_needed">Nereikalinga</option>
-			<option value="pending">Laukiama tiekėjo patvirtinimo</option>
-			<option value="reserved">Rezervuota pas tiekėją</option>
-			<option value="failed">Nepavyko rezervuoti</option>
-			<option value="cancelled">Atšaukta</option>
-		</select>
-	</label>
-	<label class="mt-3 block text-sm font-medium text-slate-700">
-		Tiekėjo nuoroda / PO nr.
-		<input class={`${inputClass} mt-1`} bind:value={supRef} placeholder="Pvz.: SUP-2024-1234" />
-	</label>
-	<label class="mt-3 block text-sm font-medium text-slate-700">
-		Pastabos
-		<textarea
-			class={`${inputClass} mt-1 min-h-[80px]`}
-			bind:value={supNotes}
-			placeholder="Pvz.: tiekėjas patvirtino atvykimą po 5 d.d."
-		></textarea>
-	</label>
-	{#snippet footer()}
-		<button
-			type="button"
-			class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
-			onclick={() => (supplierModalOpen = false)}
-			disabled={busy}
-		>
-			Atšaukti
-		</button>
-		<button
-			type="button"
-			class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
-			onclick={() => void saveSupplier()}
-			disabled={busy}
-		>
-			{busy ? 'Saugoma…' : 'Išsaugoti'}
-		</button>
-	{/snippet}
-</Modal>
 
 
 <Modal

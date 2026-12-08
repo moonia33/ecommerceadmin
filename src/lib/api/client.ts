@@ -82,6 +82,7 @@ export type OpsOrderListItem = {
 	supplier_reservation_status: string;
 	supplier_reference: string;
 	fulfillment_status?: string;
+	in_supplier_cart?: boolean;
 	country_code: string;
 	shipping_method: string;
 	shipping_country_code: string;
@@ -222,10 +223,15 @@ export type OpsFulfillmentPart = {
 	shipped_at: string;
 	supplier_search_url: string;
 	next_actions: string[];
+	qty_uncovered: number;
+	cart_po_id: number | null;
+	cart_po_number: string;
+	purchase_orders: { id: number; number: string; status: string }[];
 	lines: OpsFulfillmentPartLine[];
 };
 
 export type OpsFulfillmentPartAction =
+	| 'add-to-cart'
 	| 'mark-ordered'
 	| 'receive'
 	| 'mark-shipped'
@@ -1901,6 +1907,10 @@ export type OpsToOrderGroup = {
 	items_count: number;
 	qty_total: number;
 	copy_text: string;
+	cart_po_id: number | null;
+	cart_po_number: string;
+	cart_lines_count: number;
+	cart_created_at: string;
 	items: OpsToOrderItem[];
 };
 
@@ -1964,6 +1974,15 @@ export type OpsPOReceipt = {
 
 export function fetchToOrder(params: QueryParams = {}): Promise<{ groups: OpsToOrderGroup[] }> {
 	return get('/api/v1/ops/purchasing/to-order', params);
+}
+
+// Į tiekėjo krepšelį (atvirą PO juodraštį; sukuriamas, jei nėra).
+export function addToSupplierCart(payload: {
+	warehouse_id: number;
+	variant_ids?: number[] | null;
+	order_line_ids?: number[] | null;
+}): Promise<OpsPurchaseOrder> {
+	return post('/api/v1/ops/purchasing/cart', payload);
 }
 
 export function fetchPurchaseOrders(params: QueryParams = {}): Promise<Paged<OpsPurchaseOrder>> {
