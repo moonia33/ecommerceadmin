@@ -4,6 +4,7 @@
 		deliveryStatusLabel,
 		eventKindLabel,
 		fulfillmentModeLabel,
+		fulfillmentStatusLabel,
 		jobStatusLabel,
 		orderStatusLabel,
 		paymentStatusLabel,
@@ -16,6 +17,7 @@
 		| 'payment'
 		| 'delivery'
 		| 'fulfillment'
+		| 'fulfillmentStatus'
 		| 'reservation'
 		| 'job'
 		| 'eventKind';
@@ -27,6 +29,7 @@
 		payment: paymentStatusLabel,
 		delivery: deliveryStatusLabel,
 		fulfillment: fulfillmentModeLabel,
+		fulfillmentStatus: fulfillmentStatusLabel,
 		reservation: reservationStatusLabel,
 		job: jobStatusLabel,
 		eventKind: eventKindLabel

@@ -12,6 +12,7 @@
 	import VariantSearch from '#lib/components/VariantSearch.svelte';
 	import {
 		ApiError,
+		addToSupplierCart,
 		createPurchaseOrder,
 		fetchPurchaseOrders,
 		fetchToOrder,
@@ -31,7 +32,7 @@
 		{ id: 'to_order', label: 'Reikia užsakyti' },
 		{ id: 'waiting', label: 'Užsakyta, laukiama' },
 		{ id: 'overdue', label: 'Vėluoja' },
-		{ id: 'draft', label: 'Juodraščiai' },
+		{ id: 'draft', label: 'Krepšeliai' },
 		{ id: 'all', label: 'Visi' }
 	];
 	const PAGE_SIZE = 25;
@@ -39,13 +40,13 @@
 	let tab = $state<Tab>('to_order');
 	let loading = $state(true);
 	let groups = $state<OpsToOrderGroup[]>([]);
-	// PO kiekiai ranka: `${warehouse_id}:${variant_id}` → kiekis (numatytas = reikalingas).
-	let qtyEdits = $state<Record<string, string>>({});
+	// Atviri tiekėjų krepšeliai (PO juodraščiai su klientų užsakymais).
+	let carts = $state<OpsPurchaseOrder[]>([]);
 	let orders = $state<OpsPurchaseOrder[]>([]);
 	let total = $state(0);
 	let page = $state(1);
 	let q = $state('');
-	let creating = $state<number | null>(null);
+	let adding = $state<string | null>(null);
 
 	// Naujas PO atsargoms
 	let warehouses = $state<OpsWarehouse[]>([]);
@@ -56,18 +57,18 @@
 
 	const supplierWarehouses = $derived(warehouses.filter((w) => w.kind === 'remote'));
 
-	const key = (whId: number | null, it: OpsToOrderItem) => `${whId}:${it.variant_id ?? `sku:${it.sku}`}`;
+	const ageDays = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 
 	async function load(pageNum = page) {
 		loading = true;
 		try {
 			if (tab === 'to_order') {
-				const res = await fetchToOrder();
+				const [res, drafts] = await Promise.all([
+					fetchToOrder(),
+					fetchPurchaseOrders({ status: 'draft', page_size: 100 })
+				]);
 				groups = res.groups;
-				const next: Record<string, string> = {};
-				for (const g of groups)
-					for (const it of g.items) next[key(g.warehouse_id, it)] = String(it.qty_needed);
-				qtyEdits = next;
+				carts = drafts.results.filter((po) => po.order_ids.length > 0);
 				return;
 			}
 			const params: Record<string, string | number | boolean> = { page: pageNum, page_size: PAGE_SIZE };
@@ -92,14 +93,6 @@
 		void load(1);
 	}
 
-	function groupCopyText(g: OpsToOrderGroup): string {
-		return g.items
-			.map((it) => [it.order_code, Number.parseInt(qtyEdits[key(g.warehouse_id, it)] ?? '0', 10)] as const)
-			.filter(([code, qty]) => code && qty > 0)
-			.map(([code, qty]) => `${code}\t${qty}`)
-			.join('\n');
-	}
-
 	async function copy(text: string, what: string) {
 		try {
 			await navigator.clipboard.writeText(text);
@@ -109,28 +102,22 @@
 		}
 	}
 
-	async function createFromGroup(g: OpsToOrderGroup) {
+	// Visa tiekėjo grupė (item = null) arba viena prekė į tiekėjo krepšelį.
+	async function addToCart(g: OpsToOrderGroup, item: OpsToOrderItem | null = null) {
 		if (g.warehouse_id == null) return;
-		const lines = g.items
-			.filter((it) => it.variant_id != null)
-			.map((it) => ({
-				variant_id: it.variant_id as number,
-				qty: Number.parseInt(qtyEdits[key(g.warehouse_id, it)] ?? '0', 10) || 0
-			}))
-			.filter((l) => l.qty > 0);
-		if (!lines.length) {
-			pushToast('error', 'Visi kiekiai lygūs 0.');
-			return;
-		}
-		creating = g.warehouse_id;
+		const variantIds = item
+			? [item.variant_id as number]
+			: g.items.filter((it) => it.variant_id != null).map((it) => it.variant_id as number);
+		if (!variantIds.length) return;
+		adding = item ? `${g.warehouse_id}:${item.variant_id}` : `${g.warehouse_id}`;
 		try {
-			const po = await createPurchaseOrder({ warehouse_id: g.warehouse_id, lines });
-			pushToast('success', `Sukurtas ${po.number}`);
-			await goto(`/tiekeju-uzsakymai/${po.id}`);
+			const po = await addToSupplierCart({ warehouse_id: g.warehouse_id, variant_ids: variantIds });
+			pushToast('success', `Įdėta į krepšelį ${po.number}`);
+			await load();
 		} catch (e) {
-			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko sukurti užsakymo.');
+			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko įdėti į krepšelį.');
 		} finally {
-			creating = null;
+			adding = null;
 		}
 	}
 
@@ -205,9 +192,46 @@
 {#if loading}
 	<Spinner />
 {:else if tab === 'to_order'}
+	{#if carts.length}
+		<section class="mt-4 overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/40 shadow-sm">
+			<header class="border-b border-amber-200 px-4 py-3">
+				<h2 class="text-base font-semibold text-slate-900">Tiekėjų krepšeliai (nepaleisti)</h2>
+				<p class="text-xs text-slate-500">
+					Prekės kaupiamos iš kelių užsakymų. Kai užsakote pas tiekėją – atidarykite ir spauskite
+					„Paleisti užsakymą“.
+				</p>
+			</header>
+			<ul class="divide-y divide-amber-100">
+				{#each carts as c (c.id)}
+					{@const age = ageDays(c.created_at)}
+					<li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+						<div class="min-w-0">
+							<div class="font-semibold text-slate-900">{c.warehouse_name || c.warehouse_code}</div>
+							<div class="text-xs text-slate-500">
+								{c.number} · {c.lines_count} prekės · {c.qty_ordered} vnt.
+								{#if c.total_cost_eur != null}· {formatMoney(c.total_cost_eur)}{/if}
+								· {c.order_ids.length} užsak.
+							</div>
+						</div>
+						<div class="flex items-center gap-3">
+							<span class={`text-xs ${age >= 7 ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>
+								kaupiamas {age} d.
+							</span>
+							<a href={`/tiekeju-uzsakymai/${c.id}`} class={btnPrimary}>
+								<ShoppingCart size={15} /> Atidaryti / paleisti
+							</a>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 	{#if groups.length === 0}
 		<section class="mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm">
-			<EmptyState title="Nieko užsakyti nereikia" hint="Visos apmokėtų užsakymų prekės jau užsakytos." />
+			<EmptyState
+				title="Nieko užsakyti nereikia"
+				hint="Visos apmokėtų užsakymų prekės jau tiekėjų krepšeliuose arba užsakytos."
+			/>
 		</section>
 	{/if}
 	{#each groups as g (g.warehouse_id ?? 'none')}
@@ -217,20 +241,29 @@
 					<h2 class="text-base font-semibold text-slate-900">
 						{g.warehouse_name || g.warehouse_code || 'Sandėlis nepriskirtas'}
 					</h2>
-					<p class="text-xs text-slate-500">{g.items_count} prekės · {g.qty_total} vnt.</p>
+					<p class="text-xs text-slate-500">
+						{g.items_count} prekės · {g.qty_total} vnt.
+						{#if g.cart_po_id}
+							· jau yra krepšelis
+							<a href={`/tiekeju-uzsakymai/${g.cart_po_id}`} class="text-sky-700 hover:underline">
+								{g.cart_po_number}
+							</a>
+							({g.cart_lines_count} prek.)
+						{/if}
+					</p>
 				</div>
 				<div class="flex flex-wrap gap-2">
-					<button type="button" class={btn} onclick={() => void copy(groupCopyText(g), 'Visi kodai')}>
+					<button type="button" class={btn} onclick={() => void copy(g.copy_text, 'Visi kodai')}>
 						<ClipboardCopy size={15} /> Kopijuoti visus
 					</button>
 					{#if g.warehouse_id != null}
 						<button
 							type="button"
 							class={btnPrimary}
-							disabled={creating === g.warehouse_id}
-							onclick={() => void createFromGroup(g)}
+							disabled={adding !== null}
+							onclick={() => void addToCart(g)}
 						>
-							<ShoppingCart size={15} /> Sukurti užsakymą tiekėjui
+							<ShoppingCart size={15} /> Viską į tiekėjo krepšelį
 						</button>
 					{/if}
 				</div>
@@ -248,9 +281,9 @@
 							<th class="px-4 py-2 font-medium">Tiekėjo kodas</th>
 							<th class="px-4 py-2 font-medium">Prekė</th>
 							<th class="px-4 py-2 text-right font-medium">Reikia</th>
-							<th class="px-4 py-2 text-right font-medium">Užsakyti</th>
 							<th class="px-4 py-2 text-right font-medium">Savikaina</th>
 							<th class="px-4 py-2 font-medium">Užsakymai</th>
+							<th class="px-4 py-2"></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -286,15 +319,6 @@
 									</div>
 								</td>
 								<td class="px-4 py-2 text-right font-semibold text-slate-900">{it.qty_needed}</td>
-								<td class="px-4 py-2 text-right">
-									<input
-										type="number"
-										min="0"
-										class={`${inputClass} w-20 py-1 text-right`}
-										bind:value={qtyEdits[key(g.warehouse_id, it)]}
-										aria-label="Kiekis užsakymui"
-									/>
-								</td>
 								<td class="px-4 py-2 text-right text-slate-600">
 									{it.unit_cost_eur != null ? formatMoney(it.unit_cost_eur) : '—'}
 								</td>
@@ -310,6 +334,19 @@
 											</a>
 										{/each}
 									</div>
+								</td>
+								<td class="px-4 py-2 text-right">
+									{#if g.warehouse_id != null && it.variant_id != null}
+										<button
+											type="button"
+											class={btn}
+											disabled={adding !== null}
+											title="Į tiekėjo krepšelį"
+											onclick={() => void addToCart(g, it)}
+										>
+											<Plus size={14} /> Į krepšelį
+										</button>
+									{/if}
 								</td>
 							</tr>
 						{/each}

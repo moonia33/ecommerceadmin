@@ -81,6 +81,8 @@ export type OpsOrderListItem = {
 	fulfillment_mode: string;
 	supplier_reservation_status: string;
 	supplier_reference: string;
+	fulfillment_status?: string;
+	in_supplier_cart?: boolean;
 	country_code: string;
 	shipping_method: string;
 	shipping_country_code: string;
@@ -181,6 +183,7 @@ export type OpsOrderDetail = OpsOrderListItem & {
 	delivered_at: string;
 	updated_at: string;
 	supplier_notes: string;
+	fulfillment_parts?: OpsFulfillmentPart[];
 	events: OpsAuditEvent[];
 	payments: OpsPayment[];
 	customer_stats: OpsCustomerStats | null;
@@ -188,6 +191,61 @@ export type OpsOrderDetail = OpsOrderListItem & {
 	surcharges: OpsSurcharge[];
 	discounts: OpsOrderDiscount[];
 };
+
+export type OpsFulfillmentPartLine = {
+	order_line_id: number;
+	variant_id: number | null;
+	sku: string;
+	name: string;
+	supplier_code: string;
+	barcode: string;
+	trade_pack_qty: number | null;
+	qty: number;
+	qty_received: number;
+};
+
+export type OpsFulfillmentPart = {
+	id: number;
+	warehouse_id: number | null;
+	warehouse_code: string;
+	warehouse_name: string;
+	warehouse_kind: string;
+	route: string;
+	route_overridden: boolean;
+	status: string;
+	supplier_reference: string;
+	expected_date: string;
+	is_overdue: boolean;
+	problem_reason: string;
+	notes: string;
+	ordered_at: string;
+	received_at: string;
+	shipped_at: string;
+	supplier_search_url: string;
+	next_actions: string[];
+	qty_uncovered: number;
+	cart_po_id: number | null;
+	cart_po_number: string;
+	purchase_orders: { id: number; number: string; status: string }[];
+	lines: OpsFulfillmentPartLine[];
+};
+
+export type OpsFulfillmentPartAction =
+	| 'add-to-cart'
+	| 'mark-ordered'
+	| 'receive'
+	| 'mark-shipped'
+	| 'report-problem'
+	| 'resolve-problem'
+	| 'set-route';
+
+export type OpsOrderQueue =
+	| 'to_order'
+	| 'awaiting_supplier'
+	| 'ready_to_pack'
+	| 'packed'
+	| 'problem'
+	| 'shipped';
 
 export type OpsShipment = {
 	order_id: number;
@@ -731,6 +789,42 @@ export function fetchOrders(params: QueryParams = {}): Promise<Paged<OpsOrderLis
 
 export function fetchOrderDetail(orderId: number | string): Promise<OpsOrderDetail> {
 	return get<OpsOrderDetail>(`/api/v1/ops/orders/${orderId}`);
+}
+
+export function fetchOrderQueues(): Promise<Record<OpsOrderQueue, number>> {
+	return get<Record<OpsOrderQueue, number>>('/api/v1/ops/orders/queues');
+}
+
+export function fulfillmentPartAction(
+	orderId: number | string,
+	partId: number,
+	action: OpsFulfillmentPartAction,
+	payload: {
+		note?: string;
+		supplier_reference?: string;
+		expected_date?: string | null;
+		reason?: string;
+		route?: string;
+		lines?: { order_line_id: number; qty: number }[];
+	} = {}
+): Promise<OpsOrderDetail> {
+	return post<OpsOrderDetail>(
+		`/api/v1/ops/orders/${orderId}/fulfillment-parts/${partId}/actions/${action}`,
+		payload
+	);
+}
+
+export function updateFulfillmentPart(
+	orderId: number | string,
+	partId: number,
+	payload: {
+		supplier_reference?: string;
+		expected_date?: string;
+		clear_expected_date?: boolean;
+		notes?: string;
+	}
+): Promise<OpsOrderDetail> {
+	return patch<OpsOrderDetail>(`/api/v1/ops/orders/${orderId}/fulfillment-parts/${partId}`, payload);
 }
 
 export function orderAction(
@@ -1314,6 +1408,16 @@ export type OpsWarehouse = {
 
 let _whCache: { ts: number; data: OpsWarehouse[] } | null = null;
 
+export function updateWarehouse(
+	id: number,
+	payload: { fulfillment_route?: string; supplier_search_url?: string }
+): Promise<OpsWarehouse> {
+	return patch<OpsWarehouse>(`/api/v1/ops/warehouses/${id}`, payload).then((w) => {
+		_whCache = null;
+		return w;
+	});
+}
+
 export function fetchWarehouses(force = false): Promise<OpsWarehouse[]> {
 	if (!force && _whCache && Date.now() - _whCache.ts < LOOKUPS_TTL_MS) {
 		return Promise.resolve(_whCache.data);
@@ -1803,6 +1907,10 @@ export type OpsToOrderGroup = {
 	items_count: number;
 	qty_total: number;
 	copy_text: string;
+	cart_po_id: number | null;
+	cart_po_number: string;
+	cart_lines_count: number;
+	cart_created_at: string;
 	items: OpsToOrderItem[];
 };
 
@@ -1866,6 +1974,15 @@ export type OpsPOReceipt = {
 
 export function fetchToOrder(params: QueryParams = {}): Promise<{ groups: OpsToOrderGroup[] }> {
 	return get('/api/v1/ops/purchasing/to-order', params);
+}
+
+// Į tiekėjo krepšelį (atvirą PO juodraštį; sukuriamas, jei nėra).
+export function addToSupplierCart(payload: {
+	warehouse_id: number;
+	variant_ids?: number[] | null;
+	order_line_ids?: number[] | null;
+}): Promise<OpsPurchaseOrder> {
+	return post('/api/v1/ops/purchasing/cart', payload);
 }
 
 export function fetchPurchaseOrders(params: QueryParams = {}): Promise<Paged<OpsPurchaseOrder>> {

@@ -103,7 +103,20 @@ export const EVENT_NAME: Record<string, string> = {
 	ops_refresh_tracking: 'Sekimo informacija atnaujinta',
 	ops_payment_reconciled: 'Mokėjimas suderintas',
 	ops_payment_mark_paid: 'Pažymėta kaip apmokėta',
-	ops_payment_refund: 'Inicijuotas grąžinimas'
+	ops_payment_refund: 'Inicijuotas grąžinimas',
+	part_created: 'Sukurta vykdymo dalis',
+	part_ordered: 'Dalis užsakyta pas tiekėją',
+	part_received: 'Prekės gautos sandėlyje',
+	part_shipped: 'Tiekėjas išsiuntė',
+	part_problem: 'Pažymėta problema',
+	part_problem_resolved: 'Problema išspręsta',
+	part_route_changed: 'Pakeistas maršrutas',
+	part_updated: 'Atnaujinta dalis',
+	part_cancelled: 'Dalis atšaukta',
+	part_reopened: 'Dalis atkurta',
+	part_reset: 'Dalis grąžinta į „Reikia užsakyti“',
+	part_status_derived: 'Dalies būsena perskaičiuota',
+	part_quantities_changed: 'Pakeisti dalies kiekiai'
 };
 
 export const SHIPPING_METHOD: Record<string, string> = {
@@ -156,7 +169,7 @@ export function shippingMethodLabel(value: string): string {
 }
 
 export const PURCHASE_ORDER_STATUS: Record<string, LabelDef> = {
-	draft: { label: 'Juodraštis', tone: 'slate' },
+	draft: { label: 'Nepaleista', tone: 'amber' },
 	ordered: { label: 'Užsakyta, laukiama', tone: 'sky' },
 	partially_received: { label: 'Gauta dalis', tone: 'violet' },
 	received: { label: 'Gauta', tone: 'emerald' },
@@ -165,4 +178,50 @@ export const PURCHASE_ORDER_STATUS: Record<string, LabelDef> = {
 
 export function purchaseOrderStatusLabel(value: string): LabelDef {
 	return PURCHASE_ORDER_STATUS[value] ?? unknown(value);
+}
+
+// Ar visos užsakymo prekės jau turimos (agregatas iš vykdymo dalių).
+export const FULFILLMENT_STATUS: Record<string, LabelDef> = {
+	to_order: { label: 'Reikia užsakyti', tone: 'amber' },
+	awaiting_supplier: { label: 'Laukiama iš tiekėjo', tone: 'sky' },
+	ready: { label: 'Visos prekės turimos', tone: 'emerald' },
+	problem: { label: 'Problema', tone: 'rose' }
+};
+
+export const FULFILLMENT_PART_STATUS: Record<string, LabelDef> = {
+	to_order: { label: 'Reikia užsakyti', tone: 'amber' },
+	ordered: { label: 'Užsakyta, laukiama', tone: 'sky' },
+	partially_received: { label: 'Gauta dalis', tone: 'violet' },
+	in_warehouse: { label: 'Mūsų sandėlyje', tone: 'emerald' },
+	shipped: { label: 'Išsiuntė tiekėjas', tone: 'cyan' },
+	problem: { label: 'Problema', tone: 'rose' },
+	cancelled: { label: 'Atšaukta', tone: 'slate' }
+};
+
+export const FULFILLMENT_ROUTE: Record<string, string> = {
+	own_stock: 'Iš mūsų sandėlio',
+	via_local: 'Per mūsų sandėlį (tiekėjas atveža)',
+	supplier_our_label: 'Tiekėjas siunčia su mūsų etikete',
+	supplier_own_carrier: 'Tiekėjas siunčia savo kurjeriu'
+};
+
+export const ORDER_QUEUE: Record<string, string> = {
+	to_order: 'Reikia užsakyti',
+	awaiting_supplier: 'Laukiama iš tiekėjo',
+	ready_to_pack: 'Paruošta pakuoti',
+	packed: 'Supakuota',
+	problem: 'Problemos / vėluoja',
+	shipped: 'Išsiųsta'
+};
+
+export function fulfillmentStatusLabel(value: string): LabelDef {
+	return FULFILLMENT_STATUS[value] ?? unknown(value);
+}
+
+export function fulfillmentPartStatusLabel(value: string): LabelDef {
+	return FULFILLMENT_PART_STATUS[value] ?? unknown(value);
+}
+
+export function fulfillmentRouteLabel(value: string): string {
+	return FULFILLMENT_ROUTE[value] ?? (value || '—');
 }

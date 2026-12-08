@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { CheckSquare, ChevronDown, Filter, PackageOpen, RotateCcw, Search, Tag } from '@lucide/svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Modal from '#lib/components/Modal.svelte';
@@ -8,22 +8,25 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import CopyText from '#lib/components/CopyText.svelte';
-	import { goto } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
+	import { page as appPage } from '$app/state';
 	import {
 		ApiError,
 		createOrder,
 		fetchOrderPickList,
+		fetchOrderQueues,
 		fetchOrders,
 		fetchWarehouses,
 		generateShipmentLabelsBulk,
 		mergeOrders,
 		ordersBulkAction,
 		type OpsOrderListItem,
+		type OpsOrderQueue,
 		type OpsPickListRow,
 		type OpsWarehouse
 	} from '#lib/api/client';
 	import { formatDateTime, formatMoney } from '#lib/format';
-	import { shippingMethodLabel } from '#lib/labels';
+	import { ORDER_QUEUE, shippingMethodLabel } from '#lib/labels';
 	import { pushToast } from '#lib/stores/toasts.svelte';
 
 	const PAGE_SIZE = 25;
@@ -126,8 +129,29 @@
 		}
 	}
 
+	const QUEUES = Object.keys(ORDER_QUEUE) as OpsOrderQueue[];
+	let queue = $state<OpsOrderQueue | ''>('');
+	let queueCounts = $state<Partial<Record<OpsOrderQueue, number>>>({});
+
+	function loadQueues() {
+		fetchOrderQueues()
+			.then((c) => (queueCounts = c))
+			.catch(() => {});
+	}
+
+	function selectQueue(next: OpsOrderQueue | '') {
+		queue = next;
+		viewMode = 'orders';
+		const url = new URL(window.location.href);
+		if (next) url.searchParams.set('queue', next);
+		else url.searchParams.delete('queue');
+		replaceState(url, {});
+		void load(1);
+	}
+
 	function currentParams(pageNum = page) {
 		return {
+			queue,
 			q: q.trim(),
 			status,
 			payment_status: paymentStatus,
@@ -144,18 +168,25 @@
 		};
 	}
 
+	// Rodomas tik paskutinės užklausos atsakymas (greitai perjungiant eiles).
+	let loadSeq = 0;
+
 	async function load(pageNum = page) {
+		const seq = ++loadSeq;
 		loading = true;
 		try {
+			loadQueues();
 			const res = await fetchOrders(currentParams(pageNum));
+			if (seq !== loadSeq) return;
 			orders = res.results;
 			total = res.total_count;
 			page = res.page;
 			selected = new Set();
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko įkelti užsakymų.');
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
@@ -237,7 +268,19 @@
 
 	onMount(() => {
 		fetchWarehouses().then((w) => (warehouses = w)).catch(() => {});
-		void load(1);
+	});
+
+	// Eilė sinchronizuojama su ?queue= (pirmas atidarymas ir paspaudimas „Užsakymai“ meniu).
+	let loadedOnce = false;
+	$effect(() => {
+		const fromUrl = (appPage.shallow?.url ?? appPage.url).searchParams.get('queue') ?? '';
+		const next = (QUEUES as string[]).includes(fromUrl) ? (fromUrl as OpsOrderQueue) : '';
+		untrack(() => {
+			if (loadedOnce && next === queue) return;
+			loadedOnce = true;
+			queue = next;
+			void load(1);
+		});
 	});
 
 	const selectClass =
@@ -260,6 +303,31 @@
 		</button>
 	{/snippet}
 </PageHeader>
+
+<nav class="mt-4 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Darbo eilės">
+	<button
+		type="button"
+		class={`rounded-lg px-4 py-2 text-sm font-medium ${queue === '' ? 'bg-sky-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+		onclick={() => selectQueue('')}
+	>
+		Visi
+	</button>
+	{#each QUEUES as qid (qid)}
+		{@const n = queueCounts[qid] ?? 0}
+		<button
+			type="button"
+			class={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${queue === qid ? 'bg-sky-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+			onclick={() => selectQueue(qid)}
+		>
+			{ORDER_QUEUE[qid]}
+			<span
+				class={`rounded-full px-2 py-0.5 text-xs tabular-nums ${queue === qid ? 'bg-white/20 text-white' : n && qid === 'problem' ? 'bg-rose-100 text-rose-700' : n && qid !== 'shipped' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-500'}`}
+			>
+				{n}
+			</span>
+		</button>
+	{/each}
+</nav>
 
 <!-- Filtrai -->
 <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -564,7 +632,22 @@
 								<div class="font-medium text-slate-800">{order.customer.full_name || '—'}</div>
 								<div class="text-xs text-slate-400">{order.customer.email}</div>
 							</td>
-							<td class="px-3 py-3"><StatusBadge kind="order" value={order.status} /></td>
+							<td class="px-3 py-3">
+								<StatusBadge kind="order" value={order.status} />
+								{#if order.fulfillment_status}
+									<div class="mt-1">
+										<StatusBadge kind="fulfillmentStatus" value={order.fulfillment_status} />
+									</div>
+								{/if}
+								{#if order.in_supplier_cart}
+									<span
+										class="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset"
+										title="Prekės tiekėjo krepšelyje, užsakymas tiekėjui dar nepaleistas"
+									>
+										Krepšelyje (nepaleista)
+									</span>
+								{/if}
+							</td>
 							<td class="px-3 py-3"><StatusBadge kind="payment" value={order.payment_status} /></td>
 							<td class="px-3 py-3">
 								<div>{shippingMethodLabel(order.shipping_method)}</div>

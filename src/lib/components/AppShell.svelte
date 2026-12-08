@@ -11,6 +11,7 @@
 		FolderTree,
 		LayoutDashboard,
 		LogOut,
+		Settings2,
 		Layers,
 		Map as MapIcon,
 		Newspaper,
@@ -33,6 +34,7 @@
 		{ href: '/dokumentai', label: 'Dokumentai', icon: FileText },
 		{ href: '/atsargos', label: 'Atsargos', icon: Warehouse },
 		{ href: '/tiekeju-uzsakymai', label: 'Tiekėjų užsakymai', icon: ClipboardList },
+		{ href: '/sandeliai', label: 'Sandėliai', icon: Settings2 },
 		{ href: '/prekes', label: 'Prekės', icon: Boxes },
 		{
 			label: 'Katalogas',
