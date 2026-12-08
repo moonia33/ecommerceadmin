@@ -128,12 +128,15 @@
 	async function submitReceive() {
 		const p = receivePart;
 		if (!p) return;
-		const lines = p.lines
-			.map((l) => ({
-				order_line_id: l.order_line_id,
-				qty: Number.parseInt(receiveQty[l.order_line_id] ?? '0', 10) || 0
-			}))
-			.filter((l) => l.qty > 0);
+		const entered = p.lines.map((l) => ({
+			order_line_id: l.order_line_id,
+			qty: Number(receiveQty[l.order_line_id] || 0)
+		}));
+		if (entered.some((l) => !Number.isInteger(l.qty) || l.qty < 0)) {
+			pushToast('error', 'Kiekis turi būti sveikas neneigiamas skaičius.');
+			return;
+		}
+		const lines = entered.filter((l) => l.qty > 0);
 		if (!lines.length) {
 			pushToast('error', 'Įveskite atvykusį kiekį.');
 			return;
