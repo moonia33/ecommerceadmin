@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { AlertTriangle, Check, ExternalLink } from '@lucide/svelte';
 	import Badge from './Badge.svelte';
 	import CopyText from './CopyText.svelte';
@@ -30,13 +31,22 @@
 	// Redaguojami laukai pagal dalies id (tiekėjo nr., laukiama data).
 	let refEdits = $state<Record<number, string>>({});
 	let dateEdits = $state<Record<number, string>>({});
+	// Paskutinės serverio reikšmės: neišsaugoti kitų dalių juodraščiai neperrašomi.
+	let serverRef: Record<number, string> = {};
+	let serverDate: Record<number, string> = {};
 
 	$effect(() => {
 		const refs: Record<number, string> = {};
 		const dates: Record<number, string> = {};
 		for (const p of parts) {
-			refs[p.id] = p.supplier_reference;
-			dates[p.id] = p.expected_date;
+			const prevRef = untrack(() => refEdits[p.id]);
+			const prevDate = untrack(() => dateEdits[p.id]);
+			refs[p.id] =
+				prevRef === undefined || prevRef === serverRef[p.id] ? p.supplier_reference : prevRef;
+			dates[p.id] =
+				prevDate === undefined || prevDate === serverDate[p.id] ? p.expected_date : prevDate;
+			serverRef[p.id] = p.supplier_reference;
+			serverDate[p.id] = p.expected_date;
 		}
 		refEdits = refs;
 		dateEdits = dates;

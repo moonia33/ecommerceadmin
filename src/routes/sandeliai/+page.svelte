@@ -29,7 +29,9 @@
 				fulfillment_route: routes[w.id] ?? '',
 				supplier_search_url: (urls[w.id] ?? '').trim()
 			});
-			reset(warehouses.map((x) => (x.id === w.id ? updated : x)));
+			warehouses = warehouses.map((x) => (x.id === w.id ? updated : x));
+			routes[w.id] = updated.fulfillment_route ?? '';
+			urls[w.id] = updated.supplier_search_url ?? '';
 			pushToast('success', `Sandėlis ${updated.name || updated.code} išsaugotas`);
 		} catch (e) {
 			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko išsaugoti.');
