@@ -764,9 +764,10 @@
 		if (!order || busy) return;
 		busy = true;
 		try {
-			await updateOrderSupplier(order.id, { supplier_notes: supNotes });
+			// Be pilno perkrovimo: neprarandami kiti neišsaugoti kortelės laukai.
+			order = await updateOrderSupplier(order.id, { supplier_notes: supNotes });
+			supNotes = order.supplier_notes || '';
 			pushToast('success', 'Tiekėjo pastabos išsaugotos.');
-			await load();
 		} catch (e) {
 			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko išsaugoti.');
 		} finally {
@@ -1172,7 +1173,6 @@
 					</ul>
 				{/if}
 			</div>
-			{#if order.supplier_notes}
 				<div class="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">
 					<label class="font-medium" for="supplier-notes">Tiekėjo pastabos</label>
 					<textarea
@@ -1191,7 +1191,6 @@
 						</button>
 					{/if}
 				</div>
-			{/if}
 		</section>
 
 		<!-- Grąžinimai -->
