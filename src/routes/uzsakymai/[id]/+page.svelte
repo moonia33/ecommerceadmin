@@ -16,6 +16,7 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
+	import FulfillmentParts from '#lib/components/FulfillmentParts.svelte';
 	import CopyText from '#lib/components/CopyText.svelte';
 	import {
 		ApiError,
@@ -886,6 +887,9 @@
 					<StatusBadge kind="order" value={order.status} />
 					<StatusBadge kind="payment" value={order.payment_status} />
 					<StatusBadge kind="delivery" value={order.delivery_status} />
+					{#if order.fulfillment_status}
+						<StatusBadge kind="fulfillmentStatus" value={order.fulfillment_status} />
+					{/if}
 				</div>
 				<p class="mt-1.5 text-sm text-slate-500">
 					Sukurtas {formatDateTime(order.created_at)} · Parduotuvė: {order.shop.name ||
@@ -1365,6 +1369,8 @@
 			{/if}
 		</section>
 	</div>
+
+	<FulfillmentParts {order} onupdate={(o) => (order = o)} />
 
 	<!-- Siuntos -->
 	<section class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
