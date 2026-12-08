@@ -51,6 +51,8 @@
 	const open = $derived(!!po && OPEN.includes(po.status));
 	const canCancel = $derived(!!po && ['draft', 'ordered'].includes(po.status) && po.qty_received === 0);
 	const status = $derived(purchaseOrderStatusLabel(po?.status ?? ''));
+	// Krepšelis = juodraštis su klientų užsakymais; atsargų juodraštis – ne.
+	const isCart = $derived(po?.status === 'draft' && po.order_ids.length > 0);
 	const cartAgeDays = (iso: string) =>
 		Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 	const receiveTotal = $derived(
@@ -264,8 +266,8 @@
 	<Spinner />
 {:else if po}
 	<PageHeader
-		title={po.status === 'draft' ? `Tiekėjo krepšelis ${po.number}` : po.number}
-		subtitle={po.status === 'draft'
+		title={isCart ? `Tiekėjo krepšelis ${po.number}` : po.number}
+		subtitle={isCart
 			? `${po.warehouse_name || po.warehouse_code} · kaupiamas ${cartAgeDays(po.created_at)} d. Prekės iš naujų užsakymų pridedamos čia. Kai užsakysite pas tiekėją – spauskite „Paleisti užsakymą“.`
 			: po.warehouse_name || po.warehouse_code}
 	>
