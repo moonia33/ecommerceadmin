@@ -113,13 +113,17 @@
 			{ info: true }
 		);
 
+	// Pirma išsaugomi visi kortelės laukai (ir išvalyta data), tada keičiama būsena.
 	const markOrdered = () =>
 		run(
-			() =>
-				purchaseOrderAction(poId, 'mark-ordered', {
+			async () => {
+				await updatePurchaseOrder(poId, {
 					supplier_reference: reference,
-					expected_date: expectedDate || null
-				}),
+					notes,
+					...(expectedDate ? { expected_date: expectedDate } : { clear_expected_date: true })
+				});
+				return purchaseOrderAction(poId, 'mark-ordered');
+			},
 			'Pažymėta kaip užsakyta',
 			{ info: true }
 		);
