@@ -160,6 +160,9 @@ export type OpsPayment = {
 	amount_gross: string;
 	currency: string;
 	external_id: string;
+	provider_label?: string;
+	bank_name?: string;
+	payer_iban?: string;
 	created_at: string;
 	updated_at: string;
 };
