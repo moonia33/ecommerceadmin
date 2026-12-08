@@ -65,7 +65,8 @@ const KEY_LABEL: Record<string, string> = {
 	return_id: 'Grąžinimas',
 	refund_status: 'Grąžinimo būsena',
 	session_status: 'Sesijos būsena',
-	provider: 'Mokėjimo būdas'
+	provider: 'Mokėjimo būdas',
+	name: 'Pavadinimas'
 };
 
 const FIELD_LABEL: Record<string, string> = {
@@ -86,6 +87,12 @@ const FIELD_LABEL: Record<string, string> = {
 const SHIPMENT_KIND: Record<string, string> = {
 	outbound: 'Siunta klientui',
 	return: 'Grąžinimas siuntėjui'
+};
+
+const DISCOUNT_KIND: Record<string, string> = {
+	coupon: 'Nuolaida: kuponas',
+	promo: 'Nuolaida: akcija',
+	manual: 'Nuolaida: rankinė'
 };
 
 const MONEY_LABEL: Record<string, string> = {
@@ -133,8 +140,9 @@ export function eventDetails(event: OpsAuditEvent, currency = 'EUR'): string[] {
 	const take = (...keys: string[]) => keys.forEach((k) => used.add(k));
 
 	if (p.from !== undefined || p.to !== undefined) {
-		const to = p.to ? partStatus(p.to) : '';
-		const from = p.from ? partStatus(p.from) : '';
+		const label = event.name === 'part_route_changed' ? fulfillmentRouteLabel : partStatus;
+		const to = p.to ? label(String(p.to)) : '';
+		const from = p.from ? label(String(p.from)) : '';
 		if (to && from && to !== from) out.push(`${from} → ${to}`);
 		else if (to || from) out.push(`Būsena: ${to || from}`);
 		take('from', 'to');
@@ -225,8 +233,9 @@ export function eventDetails(event: OpsAuditEvent, currency = 'EUR'): string[] {
 		);
 		take(key, 'old_shipping_gross');
 	}
-	if (typeof p.kind === 'string' && SHIPMENT_KIND[p.kind]) {
-		out.push(SHIPMENT_KIND[p.kind]);
+	const kindLabel = event.name.startsWith('ops_discount_') ? DISCOUNT_KIND : SHIPMENT_KIND;
+	if (typeof p.kind === 'string' && kindLabel[p.kind]) {
+		out.push(kindLabel[p.kind]);
 		take('kind');
 	}
 	if (p.note) {

@@ -1020,7 +1020,7 @@
 			<div class="mt-4 space-y-1.5 border-t border-slate-100 pt-3 text-sm">
 				{#if order.tracking_number}
 					<p class="text-slate-600">
-						Sekimo nr.: <span class="font-semibold text-slate-900">{order.tracking_number}</span>
+						Sekimo nr.: <span class="font-semibold break-all text-slate-900">{order.tracking_number}</span>
 					</p>
 				{/if}
 				{#if order.delivery_min_date || order.delivery_max_date}
