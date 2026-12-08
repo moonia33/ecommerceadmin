@@ -2076,3 +2076,30 @@ export function scanPurchaseOrder(
 ): Promise<OpsPOReceipt> {
 	return post(`/api/v1/ops/purchase-orders/${id}/scan`, payload);
 }
+
+// --- Klientų laiškai ---
+
+export type OpsEmailTemplate = { key: string; title: string; languages: string[] };
+
+export type OpsEmailPreview = {
+	key: string;
+	language_code: string;
+	subject: string;
+	body_html: string;
+	body_text: string;
+};
+
+export function fetchEmailTemplates(): Promise<OpsEmailTemplate[]> {
+	return get('/api/v1/ops/emails');
+}
+
+export function fetchEmailPreview(key: string, languageCode: string): Promise<OpsEmailPreview> {
+	return get(`/api/v1/ops/emails/${encodeURIComponent(key)}/preview`, { language_code: languageCode });
+}
+
+export function sendTestEmail(
+	key: string,
+	payload: { language_code: string; to_email?: string }
+): Promise<{ ok: boolean; to_email: string; outbound_id: number | null }> {
+	return post(`/api/v1/ops/emails/${encodeURIComponent(key)}/test`, payload);
+}
