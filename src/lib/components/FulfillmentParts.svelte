@@ -654,7 +654,7 @@
 	<p class="mb-3 text-sm text-slate-500">
 		Pasirinkite, kiek jau turimų prekių siųsti dabar. Likusios lauks ir bus išsiųstos atskirai.
 	</p>
-	<ul class="space-y-2">
+	<ul class="max-h-[55vh] space-y-2 overflow-y-auto">
 		{#each shippableLines as l (l.order_line_id)}
 			<li class="flex items-center justify-between gap-3 text-sm">
 				<span class="min-w-0 truncate">
