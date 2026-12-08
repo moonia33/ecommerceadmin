@@ -1407,6 +1407,17 @@
 									>
 										{s.kind === 'return' ? 'Grąžinimas' : 'Siuntimas'}
 									</span>
+									{#if s.fulfillment_part_id}
+										<span class="ml-1 text-xs text-slate-500">tiekėjas</span>
+									{/if}
+									{#if s.lines?.length}
+										<span
+											class="mt-1 block text-xs text-slate-500"
+											title={s.lines.map((l) => `${l.sku} × ${l.qty}`).join(', ')}
+										>
+											{s.lines.reduce((n, l) => n + l.qty, 0)} vnt. (dalis)
+										</span>
+									{/if}
 								</td>
 								<td class="px-4 py-3"><StatusBadge kind="delivery" value={s.status} /></td>
 								<td class="px-4 py-3 text-slate-600">
