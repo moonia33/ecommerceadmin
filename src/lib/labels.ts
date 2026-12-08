@@ -147,7 +147,7 @@ export const EVENT_NAME: Record<string, string> = {
 	montonio_refund_webhook: 'Montonio pranešimas apie grąžinimą',
 	inbank_callback: 'Inbank pranešimas',
 	customer_email: 'Klientui išsiųstas laiškas',
-	partial_shipment_created: 'Išsiųsta dalis užsakymo',
+	partial_shipment_created: 'Sukurta dalinė siunta',
 	supplier_reservation_status_changed: 'Pakeista tiekėjo rezervacija',
 	manual_cancel_release_inventory: 'Atšaukus atlaisvintos atsargos',
 	manual_paid_capture_inventory: 'Apmokėjus nurašytos atsargos'
