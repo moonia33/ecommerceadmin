@@ -13,10 +13,13 @@
 		LogOut,
 		Mail,
 		Settings2,
+		Sparkles,
+		Ticket,
 		Layers,
 		Map as MapIcon,
 		Newspaper,
 		Package,
+		Percent,
 		ScrollText,
 		Truck,
 		Users,
@@ -44,6 +47,14 @@
 				{ href: '/kategorijos', label: 'Kategorijos', icon: FolderTree },
 				{ href: '/sritys', label: 'Sritys ir veiklos', icon: MapIcon },
 				{ href: '/kolekcijos', label: 'Kolekcijos', icon: Layers }
+			]
+		},
+		{
+			label: 'Nuolaidos',
+			icon: Percent,
+			children: [
+				{ href: '/nuolaidos/kuponai', label: 'Kuponai', icon: Ticket },
+				{ href: '/nuolaidos/akcijos', label: 'Akcijos', icon: Sparkles }
 			]
 		},
 		{ href: '/klientai', label: 'Klientai', icon: Users },

@@ -50,6 +50,7 @@ export type OpsOrderLine = {
 	unit_vat: string;
 	unit_gross: string;
 	line_total_gross: string;
+	is_gift_card?: boolean;
 };
 
 export type OpsPickListOrder = {
@@ -1384,6 +1385,40 @@ export function invoicePdfUrl(invoiceId: number): string {
 	return `${getBaseUrl()}/api/v1/ops/invoices/${invoiceId}/pdf`;
 }
 
+export type OpsGiftCardAct = {
+	id: number;
+	number: string;
+	order_id: number;
+	issue_date: string;
+	currency: string;
+	total: string;
+	cards_count: number;
+	has_pdf: boolean;
+	emailed_at: string;
+	accounting_emailed_at: string;
+};
+
+export async function fetchGiftCardAct(orderId: number | string): Promise<OpsGiftCardAct | null> {
+	try {
+		return await get<OpsGiftCardAct>(`/api/v1/ops/orders/${orderId}/gift-card-act`);
+	} catch (e) {
+		if (e instanceof ApiError && e.status === 404) return null;
+		throw e;
+	}
+}
+
+export function issueGiftCardAct(orderId: number | string): Promise<OpsGiftCardAct> {
+	return post<OpsGiftCardAct>(`/api/v1/ops/orders/${orderId}/gift-card-act`);
+}
+
+export function resendGiftCardAct(orderId: number | string): Promise<OpsActionResult> {
+	return post<OpsActionResult>(`/api/v1/ops/orders/${orderId}/gift-card-act/resend`);
+}
+
+export function giftCardActPdfUrl(orderId: number | string): string {
+	return `${getBaseUrl()}/api/v1/ops/orders/${orderId}/gift-card-act/pdf`;
+}
+
 export async function exportInvoices(
 	format: 'pdf_zip' | 'csv',
 	payload: {
@@ -2114,4 +2149,149 @@ export function sendTestEmail(
 	payload: { language_code: string; to_email?: string }
 ): Promise<{ ok: boolean; to_email: string; outbound_id: number | null }> {
 	return post(`/api/v1/ops/emails/${encodeURIComponent(key)}/test`, payload);
+}
+
+// --- Nuolaidos: kuponai ir akcijos (sumos be PVM) ---
+
+export type PromoStatus = 'active' | 'scheduled' | 'expired' | 'disabled' | 'used_up';
+
+export type OpsPromoLookupOption = { id: number; code: string; name: string };
+
+export type OpsPromoLookups = {
+	shops: OpsPromoLookupOption[];
+	channels: OpsPromoLookupOption[];
+	customer_groups: OpsPromoLookupOption[];
+	shipping_methods: OpsPromoLookupOption[];
+};
+
+export type OpsCoupon = {
+	id: number;
+	code: string;
+	name: string;
+	status: PromoStatus;
+	status_label: string;
+	is_active: boolean;
+	percent_off: number | null;
+	amount_off_net_eur: string | null;
+	apply_on_discounted_items: boolean;
+	free_shipping: boolean;
+	free_shipping_method_ids: number[];
+	usage_limit_total: number | null;
+	usage_limit_per_user: number | null;
+	times_redeemed: number;
+	start_at: string;
+	end_at: string;
+	created_at: string;
+	updated_at: string;
+};
+
+export type OpsCouponRedemption = {
+	order_id: number;
+	order_status: string;
+	payment_status: string;
+	customer_email: string;
+	order_total_gross: string;
+	created_at: string;
+};
+
+export type OpsCouponDetail = OpsCoupon & { redemptions: OpsCouponRedemption[] };
+
+export type OpsCouponPayload = Partial<{
+	code: string;
+	name: string;
+	is_active: boolean;
+	percent_off: number | null;
+	amount_off_net_eur: string | null;
+	apply_on_discounted_items: boolean;
+	free_shipping: boolean;
+	free_shipping_method_ids: number[];
+	usage_limit_total: number | null;
+	usage_limit_per_user: number | null;
+	start_at: string | null;
+	end_at: string | null;
+}>;
+
+export type PromoConditionKind = 'category' | 'brand' | 'product' | 'variant' | 'product_group' | 'feature_value';
+
+export type OpsPromoCondition = { kind: PromoConditionKind; target_id: number; kind_label?: string; label?: string };
+
+export type OpsPromoGroup = { conditions: OpsPromoCondition[] };
+
+export type OpsPromoRule = {
+	id: number;
+	name: string;
+	status: PromoStatus;
+	status_label: string;
+	is_active: boolean;
+	priority: number;
+	percent_off: number | null;
+	amount_off_net_eur: string | null;
+	start_at: string;
+	end_at: string;
+	shop_id: number | null;
+	shop_name: string;
+	channel_ids: number[];
+	customer_group_ids: number[];
+	customer_group_names: string[];
+	groups: OpsPromoGroup[];
+	created_at: string;
+	updated_at: string;
+};
+
+export type OpsPromoRulePayload = Partial<{
+	name: string;
+	is_active: boolean;
+	priority: number;
+	percent_off: number | null;
+	amount_off_net_eur: string | null;
+	start_at: string | null;
+	end_at: string | null;
+	shop_id: number | null;
+	channel_ids: number[];
+	customer_group_ids: number[];
+	groups: { conditions: { kind: PromoConditionKind; target_id: number }[] }[];
+}>;
+
+export function fetchPromoLookups(): Promise<OpsPromoLookups> {
+	return get<OpsPromoLookups>('/api/v1/ops/promotions/lookups');
+}
+
+export function fetchCoupons(params: QueryParams = {}): Promise<Paged<OpsCoupon>> {
+	return get<Paged<OpsCoupon>>('/api/v1/ops/promotions/coupons', params);
+}
+
+export function fetchCoupon(couponId: number | string): Promise<OpsCouponDetail> {
+	return get<OpsCouponDetail>(`/api/v1/ops/promotions/coupons/${couponId}`);
+}
+
+export function createCoupon(payload: OpsCouponPayload): Promise<OpsCouponDetail> {
+	return post<OpsCouponDetail>('/api/v1/ops/promotions/coupons', payload);
+}
+
+export function updateCoupon(couponId: number | string, payload: OpsCouponPayload): Promise<OpsCouponDetail> {
+	return patch<OpsCouponDetail>(`/api/v1/ops/promotions/coupons/${couponId}`, payload);
+}
+
+export function deleteCoupon(couponId: number | string) {
+	return request(`/api/v1/ops/promotions/coupons/${couponId}`, { method: 'DELETE' });
+}
+
+export function fetchPromoRules(params: QueryParams = {}): Promise<Paged<OpsPromoRule>> {
+	return get<Paged<OpsPromoRule>>('/api/v1/ops/promotions/rules', params);
+}
+
+export function fetchPromoRule(ruleId: number | string): Promise<OpsPromoRule> {
+	return get<OpsPromoRule>(`/api/v1/ops/promotions/rules/${ruleId}`);
+}
+
+export function createPromoRule(payload: OpsPromoRulePayload): Promise<OpsPromoRule> {
+	return post<OpsPromoRule>('/api/v1/ops/promotions/rules', payload);
+}
+
+export function updatePromoRule(ruleId: number | string, payload: OpsPromoRulePayload): Promise<OpsPromoRule> {
+	return patch<OpsPromoRule>(`/api/v1/ops/promotions/rules/${ruleId}`, payload);
+}
+
+export function deletePromoRule(ruleId: number | string) {
+	return request(`/api/v1/ops/promotions/rules/${ruleId}`, { method: 'DELETE' });
 }

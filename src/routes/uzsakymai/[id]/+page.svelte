@@ -44,6 +44,10 @@
 		fetchInvoiceDetail,
 		fetchOrderInvoices,
 		invoicePdfUrl,
+		fetchGiftCardAct,
+		giftCardActPdfUrl,
+		issueGiftCardAct,
+		resendGiftCardAct,
 		issueOrderInvoice,
 		resendInvoice,
 		addReturnShipment,
@@ -62,6 +66,7 @@
 		updateShipment,
 		type OpsCustomerAddress,
 		type OpsInvoice,
+		type OpsGiftCardAct,
 		type OpsLockerOption,
 		type OpsReturn,
 		type OpsWarehouse,
@@ -397,6 +402,47 @@
 
 	// --- Invoices / documents ---
 	let invoices = $state<OpsInvoice[]>([]);
+	let giftAct = $state<OpsGiftCardAct | null>(null);
+	const giftCardLines = $derived(order ? order.matched_lines.filter((l) => l.is_gift_card).length : 0);
+	const giftCardOnly = $derived(!!order && giftCardLines > 0 && giftCardLines === order.matched_lines.length);
+
+	async function doIssueGiftAct() {
+		if (!order || busy) return;
+		busy = true;
+		try {
+			giftAct = await issueGiftCardAct(order.id);
+			pushToast('success', `Aktas ${giftAct.number} išrašytas.`);
+		} catch (e) {
+			pushToast('error', e instanceof ApiError ? e.message : 'Akto išrašyti nepavyko.');
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function doResendGiftAct() {
+		if (!order || busy) return;
+		busy = true;
+		try {
+			const before = giftAct;
+			const res = await resendGiftCardAct(order.id);
+			if (res.ok) {
+				giftAct = await fetchGiftCardAct(order.id);
+				const to = [
+					giftAct?.emailed_at && giftAct.emailed_at !== before?.emailed_at ? 'pirkėjui' : '',
+					giftAct?.accounting_emailed_at && giftAct.accounting_emailed_at !== before?.accounting_emailed_at ? 'buhalterijai' : ''
+				].filter(Boolean);
+				pushToast('success', to.length ? `Aktas išsiųstas ${to.join(' ir ')}.` : 'Aktas išsiųstas.');
+				if (!to.includes('buhalterijai'))
+					pushToast('error', 'Buhalterijai neišsiųsta: parduotuvei nenurodytas buhalterijos el. paštas arba siuntimo klaida.');
+			} else {
+				pushToast('error', 'Akto išsiųsti nepavyko: nėra gavėjo arba siuntimo klaida.');
+			}
+		} catch (e) {
+			pushToast('error', e instanceof ApiError ? e.message : 'Akto išsiųsti nepavyko.');
+		} finally {
+			busy = false;
+		}
+	}
 	let creditModalOpen = $state(false);
 	let creditInvoiceId = $state<number | null>(null);
 	let creditLines = $state<{ invoice_line_id: number; name: string; qty: number; max: number }[]>([]);
@@ -788,6 +834,7 @@
 				fetchOrderReturns(o.id).catch(() => [] as OpsReturn[])
 			]);
 			invoices = inv;
+			giftAct = o.matched_lines.some((l) => l.is_gift_card) ? await fetchGiftCardAct(o.id).catch(() => null) : null;
 			returns = ret;
 		} catch (e) {
 			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko įkelti užsakymo.');
@@ -1279,7 +1326,7 @@
 		<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
 			<div class="flex items-center justify-between">
 				<h2 class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Dokumentai</h2>
-				{#if !invoices.some((i) => i.kind === 'sales' && i.status === 'issued')}
+				{#if !giftCardOnly && !invoices.some((i) => i.kind === 'sales' && i.status === 'issued')}
 					<button
 						type="button"
 						class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
@@ -1290,7 +1337,12 @@
 					</button>
 				{/if}
 			</div>
-			{#if invoices.length === 0}
+			{#if invoices.length === 0 && giftCardOnly}
+				<p class="mt-3 text-xs text-slate-500">
+					Sąskaita neišrašoma (dovanų kortelės). Dovanų kortelės į PVM sąskaitą neįtraukiamos —
+					jas įformina priėmimo–perdavimo aktas žemiau.
+				</p>
+			{:else if invoices.length === 0}
 				<p class="mt-3 text-xs text-slate-400">
 					Sąskaitų nėra. Sąskaita išrašoma automatiškai, kai užsakymas pristatomas,
 					arba rankiniu būdu — mygtuku aukščiau.
@@ -1358,6 +1410,54 @@
 						</li>
 					{/each}
 				</ul>
+			{/if}
+			{#if giftCardLines > 0}
+				<div class="mt-4 border-t border-slate-100 pt-4">
+					<div class="flex items-center justify-between gap-2">
+						<h3 class="text-xs font-semibold text-slate-700">Dovanų kortelių priėmimo–perdavimo aktas</h3>
+						{#if !giftAct}
+							<button
+								type="button"
+								class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+								onclick={() => void doIssueGiftAct()}
+								disabled={busy}>Išrašyti aktą</button
+							>
+						{/if}
+					</div>
+					{#if giftAct}
+						<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+							<div>
+								<span class="font-medium text-slate-900">{giftAct.number}</span>
+								<span class="ml-2 text-xs text-slate-500">
+									{giftAct.cards_count} kort.
+								</span>
+							</div>
+							<span class="text-sm font-semibold text-slate-800">{formatMoney(giftAct.total, giftAct.currency)}</span>
+						</div>
+						<div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+							<span>{formatDate(giftAct.issue_date)}</span>
+							<span>· pirkėjui: {giftAct.emailed_at ? formatDateTime(giftAct.emailed_at) : 'neišsiųsta'}</span>
+							<span>· buhalterijai: {giftAct.accounting_emailed_at ? formatDateTime(giftAct.accounting_emailed_at) : 'neišsiųsta'}</span>
+							<span class="flex-1"></span>
+							<a
+								href={giftCardActPdfUrl(giftAct.order_id)}
+								target="_blank"
+								class="rounded-md border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50"
+								>PDF</a
+							>
+							<button
+								type="button"
+								class="rounded-md border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+								onclick={() => void doResendGiftAct()}
+								disabled={busy}>Persiųsti</button
+							>
+						</div>
+					{:else}
+						<p class="mt-2 text-xs text-slate-400">
+							Aktas išrašomas automatiškai, kai užsakymas apmokamas ir kortelės išduodamos.
+						</p>
+					{/if}
+				</div>
 			{/if}
 		</section>
 	</div>
