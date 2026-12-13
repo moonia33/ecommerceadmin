@@ -432,7 +432,8 @@
 					giftAct?.accounting_emailed_at && giftAct.accounting_emailed_at !== before?.accounting_emailed_at ? 'buhalterijai' : ''
 				].filter(Boolean);
 				pushToast('success', to.length ? `Aktas išsiųstas ${to.join(' ir ')}.` : 'Aktas išsiųstas.');
-				if (!giftAct?.accounting_emailed_at) pushToast('error', 'Buhalterijai neišsiųsta: parduotuvei nenurodytas buhalterijos el. paštas.');
+				if (!to.includes('buhalterijai'))
+					pushToast('error', 'Buhalterijai neišsiųsta: parduotuvei nenurodytas buhalterijos el. paštas arba siuntimo klaida.');
 			} else {
 				pushToast('error', 'Akto išsiųsti nepavyko: nėra gavėjo arba siuntimo klaida.');
 			}
