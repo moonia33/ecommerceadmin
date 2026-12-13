@@ -50,6 +50,7 @@ export type OpsOrderLine = {
 	unit_vat: string;
 	unit_gross: string;
 	line_total_gross: string;
+	is_gift_card?: boolean;
 };
 
 export type OpsPickListOrder = {
@@ -1382,6 +1383,40 @@ export function resendInvoice(invoiceId: number): Promise<unknown> {
 
 export function invoicePdfUrl(invoiceId: number): string {
 	return `${getBaseUrl()}/api/v1/ops/invoices/${invoiceId}/pdf`;
+}
+
+export type OpsGiftCardAct = {
+	id: number;
+	number: string;
+	order_id: number;
+	issue_date: string;
+	currency: string;
+	total: string;
+	cards_count: number;
+	has_pdf: boolean;
+	emailed_at: string;
+	accounting_emailed_at: string;
+};
+
+export async function fetchGiftCardAct(orderId: number | string): Promise<OpsGiftCardAct | null> {
+	try {
+		return await get<OpsGiftCardAct>(`/api/v1/ops/orders/${orderId}/gift-card-act`);
+	} catch (e) {
+		if (e instanceof ApiError && e.status === 404) return null;
+		throw e;
+	}
+}
+
+export function issueGiftCardAct(orderId: number | string): Promise<OpsGiftCardAct> {
+	return post<OpsGiftCardAct>(`/api/v1/ops/orders/${orderId}/gift-card-act`);
+}
+
+export function resendGiftCardAct(orderId: number | string): Promise<OpsActionResult> {
+	return post<OpsActionResult>(`/api/v1/ops/orders/${orderId}/gift-card-act/resend`);
+}
+
+export function giftCardActPdfUrl(orderId: number | string): string {
+	return `${getBaseUrl()}/api/v1/ops/orders/${orderId}/gift-card-act/pdf`;
 }
 
 export async function exportInvoices(
