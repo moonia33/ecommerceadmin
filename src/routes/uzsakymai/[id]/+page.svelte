@@ -423,10 +423,16 @@
 		if (!order || busy) return;
 		busy = true;
 		try {
+			const before = giftAct;
 			const res = await resendGiftCardAct(order.id);
 			if (res.ok) {
-				pushToast('success', 'Aktas išsiųstas pirkėjui ir buhalterijai.');
 				giftAct = await fetchGiftCardAct(order.id);
+				const to = [
+					giftAct?.emailed_at && giftAct.emailed_at !== before?.emailed_at ? 'pirkėjui' : '',
+					giftAct?.accounting_emailed_at && giftAct.accounting_emailed_at !== before?.accounting_emailed_at ? 'buhalterijai' : ''
+				].filter(Boolean);
+				pushToast('success', to.length ? `Aktas išsiųstas ${to.join(' ir ')}.` : 'Aktas išsiųstas.');
+				if (!giftAct?.accounting_emailed_at) pushToast('error', 'Buhalterijai neišsiųsta: parduotuvei nenurodytas buhalterijos el. paštas.');
 			} else {
 				pushToast('error', 'Akto išsiųsti nepavyko: nėra gavėjo arba siuntimo klaida.');
 			}
