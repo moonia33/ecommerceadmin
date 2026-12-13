@@ -11,6 +11,7 @@
 		FolderTree,
 		LayoutDashboard,
 		LogOut,
+		Mail,
 		Settings2,
 		Layers,
 		Map as MapIcon,
@@ -48,6 +49,7 @@
 		{ href: '/klientai', label: 'Klientai', icon: Users },
 		{ href: '/turinys', label: 'Puslapiai', icon: FileStack },
 		{ href: '/blogas', label: 'Blogas', icon: Newspaper },
+		{ href: '/laiskai', label: 'Laiškai', icon: Mail },
 		{ href: '/auditas', label: 'Auditas', icon: ScrollText }
 	];
 
