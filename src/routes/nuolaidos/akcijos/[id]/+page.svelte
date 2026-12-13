@@ -21,7 +21,7 @@
 		type OpsPromoRulePayload,
 		type PromoConditionKind
 	} from '#lib/api/client';
-	import { CONDITION_KIND_LABELS, PROMO_STATUS_TONE, fromLocalInput, inputClass, targetSummary, toLocalInput } from '#lib/promotions';
+	import { CONDITION_KIND_LABELS, PROMO_STATUS_TONE, dateForSave, inputClass, parseWhole, targetSummary, toLocalInput } from '#lib/promotions';
 	import { pushToast } from '#lib/stores/toasts.svelte';
 
 	type Cond = { kind: PromoConditionKind; target_id: number; label: string };
@@ -150,15 +150,15 @@
 	}
 
 	function payload(): OpsPromoRulePayload {
-		const intOrNull = (v: string) => (String(v ?? '').trim() ? Number.parseInt(String(v), 10) : null);
+		const intOrNull = (v: string) => parseWhole(v) ?? null;
 		return {
 			name: name.trim(),
 			is_active: isActive,
 			priority: intOrNull(priority) ?? 0,
 			percent_off: kind === 'percent' ? intOrNull(percent) : null,
 			amount_off_net_eur: kind === 'amount' ? String(amount).trim().replace(',', '.') || null : null,
-			start_at: fromLocalInput(startAt),
-			end_at: fromLocalInput(endAt),
+			start_at: dateForSave(startAt, rule?.start_at) ?? null,
+			end_at: dateForSave(endAt, rule?.end_at) ?? null,
 			shop_id: shopId ? Number(shopId) : null,
 			channel_ids: channelIds,
 			customer_group_ids: groupIds,
@@ -173,6 +173,10 @@
 	async function save() {
 		if (!name.trim()) return pushToast('error', 'Įveskite akcijos pavadinimą.');
 		if (kind === 'percent' && !String(percent).trim()) return pushToast('error', 'Įveskite nuolaidos procentą.');
+		if (kind === 'percent' && parseWhole(percent) === undefined) return pushToast('error', 'Procentas turi būti sveikasis skaičius.');
+		if (parseWhole(priority) === undefined) return pushToast('error', 'Prioritetas turi būti sveikasis skaičius.');
+		if (dateForSave(startAt, rule?.start_at) === undefined || dateForSave(endAt, rule?.end_at) === undefined)
+			return pushToast('error', 'Tokio laiko nėra (laikrodžio persukimas). Pasirinkite kitą valandą.');
 		if (kind === 'amount' && !String(amount).trim()) return pushToast('error', 'Įveskite nuolaidos sumą.');
 		if (!allProducts) {
 			if (groups.some((g) => g.conditions.some((c) => !c.target_id)))

@@ -18,7 +18,7 @@
 		type OpsPromoLookups
 	} from '#lib/api/client';
 	import { formatDateTime, formatMoney } from '#lib/format';
-	import { PROMO_STATUS_TONE, fromLocalInput, generateCouponCode, inputClass, toLocalInput } from '#lib/promotions';
+	import { PROMO_STATUS_TONE, dateForSave, generateCouponCode, inputClass, parseWhole, toLocalInput } from '#lib/promotions';
 	import { pushToast } from '#lib/stores/toasts.svelte';
 
 	type Kind = 'percent' | 'amount' | 'shipping';
@@ -108,10 +108,7 @@
 		untrack(() => load(id, copyFrom));
 	});
 
-	function intOrNull(v: string): number | null {
-		const s = String(v ?? '').trim();
-		return s ? Number.parseInt(s, 10) : null;
-	}
+	const intOrNull = (v: string) => parseWhole(v) ?? null;
 
 	function payload(): OpsCouponPayload {
 		return {
@@ -123,14 +120,19 @@
 			free_shipping: kind === 'shipping' ? true : freeShipping,
 			free_shipping_method_ids: shippingAll ? [] : methodIds,
 			apply_on_discounted_items: onDiscounted,
-			start_at: fromLocalInput(startAt),
-			end_at: fromLocalInput(endAt),
+			start_at: dateForSave(startAt, coupon?.start_at) ?? null,
+			end_at: dateForSave(endAt, coupon?.end_at) ?? null,
 			usage_limit_total: intOrNull(limitTotal),
 			usage_limit_per_user: intOrNull(limitPerUser)
 		};
 	}
 
 	async function save() {
+		if (kind === 'percent' && parseWhole(percent) === undefined) return pushToast('error', 'Procentas turi būti sveikasis skaičius.');
+		if (parseWhole(limitTotal) === undefined || parseWhole(limitPerUser) === undefined)
+			return pushToast('error', 'Limitas turi būti sveikasis skaičius.');
+		if (dateForSave(startAt, coupon?.start_at) === undefined || dateForSave(endAt, coupon?.end_at) === undefined)
+			return pushToast('error', 'Tokio laiko nėra (laikrodžio persukimas). Pasirinkite kitą valandą.');
 		if (kind === 'percent' && !intOrNull(percent)) return pushToast('error', 'Įveskite nuolaidos procentą.');
 		if (kind === 'amount' && !String(amount).trim()) return pushToast('error', 'Įveskite nuolaidos sumą.');
 		if ((kind === 'shipping' || freeShipping) && !shippingAll && !methodIds.length)

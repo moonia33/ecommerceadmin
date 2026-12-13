@@ -65,6 +65,24 @@ export function fromLocalInput(value: string): string | null {
 	return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+/** Sveikasis skaičius arba tuščia (null); kitaip – undefined (neteisinga reikšmė). */
+export function parseWhole(v: unknown): number | null | undefined {
+	const s = String(v ?? '').trim();
+	if (!s) return null;
+	return /^-?\d+$/.test(s) ? Number.parseInt(s, 10) : undefined;
+}
+
+/**
+ * `datetime-local` → ISO saugojimui. Nepakeista reikšmė grąžina originalą (išlaiko sekundes),
+ * neegzistuojantis laikas (pavasario laikrodžio persukimas) → undefined.
+ */
+export function dateForSave(value: string, original?: string | null): string | null | undefined {
+	if (!value) return null;
+	if (original && toLocalInput(original) === value) return original;
+	const iso = fromLocalInput(value);
+	return iso && toLocalInput(iso) === value ? iso : undefined;
+}
+
 export function generateCouponCode(length = 8): string {
 	const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 	const bytes = new Uint32Array(length);
