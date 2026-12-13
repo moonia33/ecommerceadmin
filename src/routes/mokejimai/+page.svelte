@@ -11,6 +11,7 @@
 		ApiError,
 		fetchPayments,
 		paymentAction,
+		paymentActionError,
 		type OpsPayment
 	} from '#lib/api/client';
 	import { formatDateTime, formatMoney } from '#lib/format';
@@ -73,7 +74,7 @@
 			actionKind = '';
 			await load();
 		} catch (e) {
-			pushToast('error', e instanceof ApiError ? e.message : 'Veiksmas nepavyko.');
+			pushToast('error', paymentActionError(e, actionKind));
 		} finally {
 			busy = false;
 		}
@@ -167,6 +168,9 @@
 								{#if p.external_id}
 									<div class="text-xs text-slate-400">{p.external_id}</div>
 								{/if}
+								{#if p.contract_uuid}
+									<div class="text-xs break-all text-slate-500">Inbank sutartis: {p.contract_uuid}</div>
+								{/if}
 							</td>
 							<td class="px-4 py-3">
 								<a
@@ -234,6 +238,9 @@
 	{#if actionKind === 'refund'}
 		<p class="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">
 			Grąžinimas atšauks mokėjimą ir susijusį užsakymą bei atleis rezervuotas prekės.
+			{#if actionPayment?.provider === 'inbank'}
+				Pirmiausia bus atšaukta Inbank kredito sutartis.
+			{/if}
 		</p>
 	{/if}
 	<label class="block text-sm font-medium text-slate-700" for="payment-note">Pastaba</label>

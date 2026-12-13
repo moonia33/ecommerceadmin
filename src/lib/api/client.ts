@@ -163,6 +163,7 @@ export type OpsPayment = {
 	provider_label?: string;
 	bank_name?: string;
 	payer_iban?: string;
+	contract_uuid?: string;
 	created_at: string;
 	updated_at: string;
 };
@@ -894,6 +895,17 @@ export function fetchPayments(params: QueryParams = {}): Promise<Paged<OpsPaymen
 
 export function fetchPayment(paymentId: number | string): Promise<OpsPayment> {
 	return get<OpsPayment>(`/api/v1/ops/payments/${paymentId}`);
+}
+
+export function paymentActionError(e: unknown, action: string): string {
+	if (!(e instanceof ApiError)) return 'Veiksmas nepavyko.';
+	if (action === 'refund' && e.status === 409) {
+		return 'Inbank sutartis nerasta, todėl grąžinimas neatliktas. Mokėjimas nepakeistas.';
+	}
+	if (action === 'refund' && e.status === 502) {
+		return `Inbank sutarties atšaukti nepavyko, mokėjimas nepakeistas. ${e.message}`;
+	}
+	return e.message;
 }
 
 export function paymentAction(

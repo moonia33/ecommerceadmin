@@ -36,6 +36,7 @@
 		mediaUrl,
 		orderAction,
 		paymentAction,
+		paymentActionError,
 		refreshShipmentTracking,
 		removeOrderDiscount,
 		cancelInvoice,
@@ -818,7 +819,7 @@
 			actionKind = '';
 			await load();
 		} catch (e) {
-			pushToast('error', e instanceof ApiError ? e.message : 'Veiksmas nepavyko.');
+			pushToast('error', paymentActionError(e, actionKind));
 		} finally {
 			busy = false;
 		}
@@ -1713,6 +1714,11 @@
 							{#if payment.external_id}
 								<p class="mt-0.5 text-xs break-all text-slate-400">ID: {payment.external_id}</p>
 							{/if}
+							{#if payment.contract_uuid}
+								<p class="mt-0.5 text-xs break-all text-slate-500">
+									Inbank sutartis: {payment.contract_uuid}
+								</p>
+							{/if}
 							<div class="mt-2 flex flex-wrap gap-2">
 								<button
 									type="button"
@@ -1817,6 +1823,9 @@
 	{#if actionKind === 'refund'}
 		<p class="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">
 			Grąžinimas atšauks mokėjimą ir užsakymą bei atleis rezervuotas prekės.
+			{#if order?.payments.find((p) => p.id === actionPaymentId)?.provider === 'inbank'}
+				Pirmiausia bus atšaukta Inbank kredito sutartis.
+			{/if}
 		</p>
 	{/if}
 	<label class="block text-sm font-medium text-slate-700" for="action-note">Pastaba</label>
