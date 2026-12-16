@@ -12,6 +12,16 @@ export function formatMoney(
 	}).format(num);
 }
 
+export function formatCurrencyTotals(
+	byCurrency: Array<{ currency: string; amount: string }> | null | undefined,
+	fallbackTotal?: string | null
+): string[] {
+	if (byCurrency && byCurrency.length > 0) {
+		return byCurrency.map((item) => formatMoney(item.amount, item.currency));
+	}
+	return [formatMoney(fallbackTotal ?? '0')];
+}
+
 export function formatDateTime(value: string | null | undefined): string {
 	if (!value) return '—';
 	const date = new Date(value);
