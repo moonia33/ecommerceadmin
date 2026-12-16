@@ -64,6 +64,9 @@
 		onchange?: (value: string) => void;
 	} = $props();
 
+	const uid = $props.id();
+	const listboxId = `${uid}-listbox`;
+
 	let open = $state(false);
 	let query = $state('');
 	let activeIndex = $state(0);
@@ -100,6 +103,11 @@
 	});
 
 	const hasQuery = $derived(query.trim().length > 0);
+	const activeOptionId = $derived(
+		filtered.length > 0 && activeIndex >= 0 && activeIndex < filtered.length
+			? `${listboxId}-opt-${activeIndex}`
+			: undefined
+	);
 
 	function updatePosition() {
 		if (!triggerEl) return;
@@ -279,6 +287,12 @@
 				<input
 					bind:this={searchEl}
 					type="text"
+					role="combobox"
+					aria-expanded="true"
+					aria-autocomplete="list"
+					aria-controls={listboxId}
+					aria-activedescendant={activeOptionId}
+					aria-label={ariaLabel ? `${ariaLabel} paieška` : searchPlaceholder}
 					class="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-7 pl-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-200 focus:outline-none"
 					placeholder={searchPlaceholder}
 					bind:value={query}
@@ -302,6 +316,7 @@
 
 			<ul
 				bind:this={listEl}
+				id={listboxId}
 				role="listbox"
 				style="max-height: var(--ss-max-h, 260px);"
 				class="overflow-y-auto py-1 text-sm"
@@ -313,6 +328,7 @@
 						{@const isSelected = opt.value === value}
 						{@const isActive = i === activeIndex}
 						<li
+							id={`${listboxId}-opt-${i}`}
 							role="option"
 							aria-selected={isSelected}
 							data-idx={i}
