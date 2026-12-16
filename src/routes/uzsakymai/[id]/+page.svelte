@@ -76,7 +76,7 @@
 		type OpsSurcharge,
 		type OpsVariantPicker
 	} from '#lib/api/client';
-	import { formatDate, formatDateTime, formatMoney } from '#lib/format';
+	import { formatCurrencyTotals, formatDate, formatDateTime, formatMoney } from '#lib/format';
 	import { eventKindLabel, eventNameLabel, shippingMethodLabel } from '#lib/labels';
 	import { eventDetails } from '#lib/eventDetails';
 	import { pushToast } from '#lib/stores/toasts.svelte';
@@ -1013,9 +1013,11 @@
 						<p class="text-xs text-slate-400">Apmokėti</p>
 					</div>
 					<div>
-						<p class="text-lg font-semibold text-slate-900">
-							{formatMoney(order.customer_stats.total_spent)}
-						</p>
+						<div class="flex flex-col items-center text-lg font-semibold text-slate-900">
+							{#each formatCurrencyTotals(order.customer_stats.total_spent_by_currency, order.customer_stats.total_spent) as line}
+								<span>{line}</span>
+							{/each}
+						</div>
 						<p class="text-xs text-slate-400">Iš viso</p>
 					</div>
 				</div>

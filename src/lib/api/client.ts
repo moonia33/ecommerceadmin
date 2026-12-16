@@ -169,10 +169,16 @@ export type OpsPayment = {
 	updated_at: string;
 };
 
+export type OpsCurrencyAmount = {
+	currency: string;
+	amount: string;
+};
+
 export type OpsCustomerStats = {
 	orders_count: number;
 	paid_orders_count: number;
 	total_spent: string;
+	total_spent_by_currency?: OpsCurrencyAmount[];
 	last_order_at: string;
 };
 
@@ -564,6 +570,7 @@ export type OpsCustomerListItem = {
 	orders_count: number;
 	paid_orders_count: number;
 	total_spent: string;
+	total_spent_by_currency?: OpsCurrencyAmount[];
 	last_order_at: string;
 	groups: string[];
 };

@@ -11,7 +11,7 @@
 		fetchCustomers,
 		type OpsCustomerListItem
 	} from '#lib/api/client';
-	import { formatDateTime, formatMoney } from '#lib/format';
+	import { formatCurrencyTotals, formatDateTime } from '#lib/format';
 	import { pushToast } from '#lib/stores/toasts.svelte';
 
 	const PAGE_SIZE = 25;
@@ -170,7 +170,11 @@
 							<td class="px-4 py-3 text-right text-slate-800">{customer.orders_count}</td>
 							<td class="px-4 py-3 text-right text-slate-600">{customer.paid_orders_count}</td>
 							<td class="px-4 py-3 text-right font-semibold text-slate-900">
-								{formatMoney(customer.total_spent)}
+								<div class="flex flex-col items-end">
+									{#each formatCurrencyTotals(customer.total_spent_by_currency, customer.total_spent) as line}
+										<span>{line}</span>
+									{/each}
+								</div>
 							</td>
 							<td class="px-4 py-3 text-slate-500">
 								{customer.last_order_at ? formatDateTime(customer.last_order_at) : '—'}

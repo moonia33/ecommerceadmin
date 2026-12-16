@@ -13,7 +13,7 @@
 		toggleCustomerActive,
 		type OpsCustomerDetail
 	} from '#lib/api/client';
-	import { formatDate, formatDateTime, formatMoney } from '#lib/format';
+	import { formatCurrencyTotals, formatDate, formatDateTime, formatMoney } from '#lib/format';
 	import { shippingMethodLabel } from '#lib/labels';
 	import { pushToast } from '#lib/stores/toasts.svelte';
 
@@ -128,7 +128,11 @@
 				<p class="text-xs text-slate-500">Apmokėti</p>
 			</div>
 			<div class="rounded-xl bg-slate-50 px-4 py-3 text-center">
-				<p class="text-xl font-semibold text-slate-900">{formatMoney(customer.total_spent)}</p>
+				<div class="flex flex-col items-center text-xl font-semibold text-slate-900">
+					{#each formatCurrencyTotals(customer.total_spent_by_currency, customer.total_spent) as line}
+						<span>{line}</span>
+					{/each}
+				</div>
 				<p class="text-xs text-slate-500">Išleista iš viso</p>
 			</div>
 			<div class="rounded-xl bg-slate-50 px-4 py-3 text-center">
