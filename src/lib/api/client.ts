@@ -799,6 +799,10 @@ export function fetchMe(): Promise<MeOut> {
 
 // --- Orders ---
 
+export function fetchShops(): Promise<OpsShop[]> {
+	return get<OpsShop[]>('/api/v1/ops/shops');
+}
+
 export function fetchOrders(params: QueryParams = {}): Promise<Paged<OpsOrderListItem>> {
 	return get<Paged<OpsOrderListItem>>('/api/v1/ops/orders', { page_size: 50, ...params });
 }
@@ -807,8 +811,11 @@ export function fetchOrderDetail(orderId: number | string): Promise<OpsOrderDeta
 	return get<OpsOrderDetail>(`/api/v1/ops/orders/${orderId}`);
 }
 
-export function fetchOrderQueues(): Promise<Record<OpsOrderQueue, number>> {
-	return get<Record<OpsOrderQueue, number>>('/api/v1/ops/orders/queues');
+export function fetchOrderQueues(shopCode = ''): Promise<Record<OpsOrderQueue, number>> {
+	return get<Record<OpsOrderQueue, number>>(
+		'/api/v1/ops/orders/queues',
+		shopCode ? { shop_code: shopCode } : {}
+	);
 }
 
 export function fulfillmentPartAction(
