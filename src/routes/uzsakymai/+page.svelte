@@ -16,6 +16,7 @@
 		fetchOrderPickList,
 		fetchOrderQueues,
 		fetchOrders,
+		fetchShops,
 		fetchWarehouses,
 		generateShipmentLabelsBulk,
 		mergeOrders,
@@ -23,6 +24,7 @@
 		type OpsOrderListItem,
 		type OpsOrderQueue,
 		type OpsPickListRow,
+		type OpsShop,
 		type OpsWarehouse
 	} from '#lib/api/client';
 	import { formatDateTime, formatMoney } from '#lib/format';
@@ -38,6 +40,7 @@
 	let selected = $state<Set<number>>(new Set());
 	let expanded = $state<Set<number>>(new Set());
 	let warehouses = $state<OpsWarehouse[]>([]);
+	let shops = $state<OpsShop[]>([]);
 	let viewMode = $state<'orders' | 'pick'>('orders');
 	let pickWarehouse = $state('');
 	let pickRows = $state<OpsPickListRow[]>([]);
@@ -58,6 +61,7 @@
 
 	// Filtrų forma
 	let q = $state('');
+	let shopCode = $state('');
 	let status = $state('');
 	let paymentStatus = $state('');
 	let shippingType = $state('');
@@ -134,7 +138,7 @@
 	let queueCounts = $state<Partial<Record<OpsOrderQueue, number>>>({});
 
 	function loadQueues() {
-		fetchOrderQueues()
+		fetchOrderQueues(shopCode)
 			.then((c) => (queueCounts = c))
 			.catch(() => {});
 	}
@@ -152,6 +156,7 @@
 	function currentParams(pageNum = page) {
 		return {
 			queue,
+			shop_code: shopCode,
 			q: q.trim(),
 			status,
 			payment_status: paymentStatus,
@@ -196,6 +201,7 @@
 
 	function resetFilters() {
 		q = '';
+		shopCode = '';
 		status = '';
 		paymentStatus = '';
 		shippingType = '';
@@ -268,6 +274,7 @@
 
 	onMount(() => {
 		fetchWarehouses().then((w) => (warehouses = w)).catch(() => {});
+		fetchShops().then((s) => (shops = s)).catch(() => {});
 	});
 
 	// Eilė sinchronizuojama su ?queue= (pirmas atidarymas ir paspaudimas „Užsakymai“ meniu).
@@ -341,6 +348,17 @@
 				onkeydown={(e) => e.key === 'Enter' && applyFilters()}
 			/>
 		</div>
+		<select
+			class={selectClass}
+			bind:value={shopCode}
+			onchange={applyFilters}
+			aria-label="Parduotuvė"
+		>
+			<option value="">Visos parduotuvės</option>
+			{#each shops as sh (sh.code)}
+				<option value={sh.code}>{sh.name || sh.code}{sh.primary_domain ? ` (${sh.primary_domain})` : ''}</option>
+			{/each}
+		</select>
 		<select class={selectClass} bind:value={status} aria-label="Užsakymo būsena">
 			<option value="">Visos būsenos</option>
 			<option value="pending">Laukia apmokėjimo</option>
