@@ -9,6 +9,9 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import CopyText from '#lib/components/CopyText.svelte';
+	import SearchableSelect, {
+		lookupToSelectOptions
+	} from '#lib/components/SearchableSelect.svelte';
 	import {
 		ApiError,
 		catalogBulkAction,
@@ -203,6 +206,64 @@
 		'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none';
 	const inputClass =
 		'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none';
+
+	const categoryFilterOptions = $derived(
+		lookupToSelectOptions(categories, {
+			hierarchical: true,
+			prefix: [
+				{ value: '', label: 'Visos kategorijos' },
+				{ value: '0', label: '— be kategorijos —' }
+			]
+		})
+	);
+	const categoryInlineOptions = $derived(
+		lookupToSelectOptions(categories, {
+			hierarchical: true,
+			prefix: [{ value: '', label: '— be kategorijos —' }]
+		})
+	);
+	const categoryBulkOptions = $derived(
+		lookupToSelectOptions(categories, {
+			hierarchical: true,
+			prefix: [{ value: '', label: '— be kategorijos (nuimti) —' }]
+		})
+	);
+	const groupFilterOptions = $derived(
+		lookupToSelectOptions(groups, {
+			prefix: [
+				{ value: '', label: 'Visos grupės' },
+				{ value: '0', label: '— be grupės —' }
+			]
+		})
+	);
+	const groupBulkOptions = $derived(
+		lookupToSelectOptions(groups, {
+			prefix: [{ value: '', label: '— be grupės (nuimti) —' }]
+		})
+	);
+	const brandFilterOptions = $derived(
+		lookupToSelectOptions(brands, {
+			prefix: [
+				{ value: '', label: 'Visi gamintojai' },
+				{ value: '0', label: '— be gamintojo —' }
+			]
+		})
+	);
+	const activityFilterOptions = $derived(
+		lookupToSelectOptions(activities, {
+			hierarchical: true,
+			prefix: [
+				{ value: '', label: 'Visos veiklos' },
+				{ value: '0', label: '— be veiklos —' }
+			]
+		})
+	);
+	const activityBulkOptions = $derived(
+		lookupToSelectOptions(activities, {
+			hierarchical: true,
+			prefix: [{ value: '', label: '— pasirinkite —' }]
+		})
+	);
 </script>
 
 <PageHeader title="Prekės" subtitle="Katalogo administravimas: aktyvumas, kainos, matomumas">
@@ -236,34 +297,46 @@
 			onkeydown={(e) => e.key === 'Enter' && load(1)}
 		/>
 	</div>
-	<select class={selectClass} bind:value={categoryId} aria-label="Kategorija" onchange={() => void load(1)}>
-		<option value="">Visos kategorijos</option>
-		<option value="0">— be kategorijos —</option>
-		{#each categories as cat (cat.id)}
-			<option value={cat.id}>{' '.repeat(Math.min(cat.depth, 6) * 2)}{cat.name}</option>
-		{/each}
-	</select>
-	<select class={selectClass} bind:value={groupId} aria-label="Grupė" onchange={() => void load(1)}>
-		<option value="">Visos grupės</option>
-		<option value="0">— be grupės —</option>
-		{#each groups as g (g.id)}
-			<option value={g.id}>{g.name}</option>
-		{/each}
-	</select>
-	<select class={selectClass} bind:value={brandId} aria-label="Gamintojas" onchange={() => void load(1)}>
-		<option value="">Visi gamintojai</option>
-		<option value="0">— be gamintojo —</option>
-		{#each brands as b (b.id)}
-			<option value={b.id}>{b.name}</option>
-		{/each}
-	</select>
-	<select class={selectClass} bind:value={activityId} aria-label="Veikla" onchange={() => void load(1)}>
-		<option value="">Visos veiklos</option>
-		<option value="0">— be veiklos —</option>
-		{#each activities as a (a.id)}
-			<option value={a.id}>{' '.repeat(a.depth * 2)}{a.name}</option>
-		{/each}
-	</select>
+	<SearchableSelect
+		class="w-56"
+		options={categoryFilterOptions}
+		bind:value={categoryId}
+		placeholder="Visos kategorijos"
+		searchPlaceholder="Ieškoti kategorijos…"
+		ariaLabel="Kategorija"
+		clearable
+		onchange={() => void load(1)}
+	/>
+	<SearchableSelect
+		class="w-48"
+		options={groupFilterOptions}
+		bind:value={groupId}
+		placeholder="Visos grupės"
+		searchPlaceholder="Ieškoti grupės…"
+		ariaLabel="Grupė"
+		clearable
+		onchange={() => void load(1)}
+	/>
+	<SearchableSelect
+		class="w-48"
+		options={brandFilterOptions}
+		bind:value={brandId}
+		placeholder="Visi gamintojai"
+		searchPlaceholder="Ieškoti gamintojo…"
+		ariaLabel="Gamintojas"
+		clearable
+		onchange={() => void load(1)}
+	/>
+	<SearchableSelect
+		class="w-48"
+		options={activityFilterOptions}
+		bind:value={activityId}
+		placeholder="Visos veiklos"
+		searchPlaceholder="Ieškoti veiklos…"
+		ariaLabel="Veikla"
+		clearable
+		onchange={() => void load(1)}
+	/>
 	<select class={selectClass} bind:value={isActive} aria-label="Aktyvumas">
 		<option value="">Visos</option>
 		<option value="true">Aktyvios</option>
@@ -421,20 +494,18 @@
 							<td class="px-3 py-3 font-mono text-xs text-slate-600"><CopyText text={product.sku} mono /></td>
 							<td class="px-3 py-3 text-slate-700">{product.brand_name || '—'}</td>
 							<td class="px-3 py-3">
-							<input
-								list="cat-list"
-								class="w-52 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-200 focus:outline-none disabled:opacity-50"
-								value={product.category_name || ''}
-								placeholder="— be kategorijos —"
-								disabled={catBusyId !== null}
-								onchange={(e) => {
-									const v = (e.currentTarget as HTMLInputElement).value.trim().toLowerCase();
-									const cat = categories.find((c) => c.name.toLowerCase() === v);
-									if (v === '' || cat) void assignCategory(product.id, cat?.id ?? null);
-								}}
-								aria-label={`Kategorija: ${product.name}`}
-							/>
-						</td>
+								<SearchableSelect
+									class="w-52"
+									size="sm"
+									options={categoryInlineOptions}
+									value={product.category_id ? String(product.category_id) : ''}
+									placeholder={product.category_name || '— be kategorijos —'}
+									searchPlaceholder="Ieškoti kategorijos…"
+									ariaLabel={`Kategorija: ${product.name}`}
+									disabled={catBusyId !== null}
+									onchange={(v) => void assignCategory(product.id, v ? Number(v) : null)}
+								/>
+							</td>
 							<td class="px-3 py-3 text-right text-slate-600">{product.variants_count}</td>
 							<td class="px-3 py-3">
 								<Badge
@@ -501,12 +572,6 @@
 	</Modal>
 {/if}
 
-<datalist id="cat-list">
-	{#each categories as cat (cat.id)}
-		<option value={cat.name}></option>
-	{/each}
-</datalist>
-
 <Modal
 	bind:open={
 		() => bulkKind !== '',
@@ -529,16 +594,15 @@
 >
 	{#if bulkKind === 'activity'}
 		<label class="block text-sm font-medium text-slate-700" for="bulk-act">Veikla</label>
-		<select
+		<SearchableSelect
 			id="bulk-act"
-			class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none"
-			bind:value={bulkActivityId}
-		>
-			<option value={null}>— pasirinkite —</option>
-			{#each activities as a (a.id)}
-				<option value={a.id}>{' '.repeat(a.depth * 2)}{a.name}</option>
-			{/each}
-		</select>
+			class="mt-1 w-full"
+			options={activityBulkOptions}
+			value={bulkActivityId !== null ? String(bulkActivityId) : ''}
+			placeholder="— pasirinkite —"
+			searchPlaceholder="Ieškoti veiklos…"
+			onchange={(v) => (bulkActivityId = v ? Number(v) : null)}
+		/>
 		<fieldset class="mt-3 space-y-2 text-sm text-slate-700">
 			<label class="flex items-start gap-2">
 				<input type="radio" class="mt-0.5" bind:group={bulkActivityMode} value="add_activity" />
@@ -555,28 +619,26 @@
 		</fieldset>
 	{:else if bulkKind === 'assign_group'}
 		<label class="block text-sm font-medium text-slate-700" for="bulk-grp">Grupė</label>
-		<select
+		<SearchableSelect
 			id="bulk-grp"
-			class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none"
-			bind:value={bulkGroupId}
-		>
-			<option value={null}>— be grupės (nuimti) —</option>
-			{#each groups as g (g.id)}
-				<option value={g.id}>{g.name}</option>
-			{/each}
-		</select>
+			class="mt-1 w-full"
+			options={groupBulkOptions}
+			value={bulkGroupId !== null ? String(bulkGroupId) : ''}
+			placeholder="— be grupės (nuimti) —"
+			searchPlaceholder="Ieškoti grupės…"
+			onchange={(v) => (bulkGroupId = v ? Number(v) : null)}
+		/>
 	{:else if bulkKind === 'assign_category'}
 		<label class="block text-sm font-medium text-slate-700" for="bulk-cat">Kategorija</label>
-		<select
+		<SearchableSelect
 			id="bulk-cat"
-			class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none"
-			bind:value={bulkCategoryId}
-		>
-			<option value={null}>— be kategorijos (nuimti) —</option>
-			{#each categories as cat (cat.id)}
-				<option value={cat.id}>{' '.repeat(Math.min(cat.depth, 6) * 2)}{cat.name}</option>
-			{/each}
-		</select>
+			class="mt-1 w-full"
+			options={categoryBulkOptions}
+			value={bulkCategoryId !== null ? String(bulkCategoryId) : ''}
+			placeholder="— be kategorijos (nuimti) —"
+			searchPlaceholder="Ieškoti kategorijos…"
+			onchange={(v) => (bulkCategoryId = v ? Number(v) : null)}
+		/>
 	{:else if bulkKind === 'deactivate_products'}
 		<p class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">
 			Deaktyvuotos prekės nebebus matomos parduotuvėje.

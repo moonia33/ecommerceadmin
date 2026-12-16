@@ -18,6 +18,10 @@
 	} from '@lucide/svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import SearchableSelect, {
+		lookupToSelectOptions,
+		type SelectOption
+	} from '#lib/components/SearchableSelect.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import {
 		ApiError,
@@ -568,6 +572,43 @@
 	const inputClass =
 		'w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none';
 	const labelClass = 'mb-1 block text-xs font-medium text-slate-500';
+
+	const brandSelectOptions = $derived(
+		lookupToSelectOptions(lookups?.brands ?? [], {
+			prefix: [{ value: '', label: '— Nėra —' }]
+		})
+	);
+	const categorySelectOptions = $derived(
+		lookupToSelectOptions(lookups?.categories ?? [], {
+			hierarchical: true,
+			prefix: [{ value: '', label: '— Nėra —' }]
+		})
+	);
+	const groupSelectOptions = $derived(
+		lookupToSelectOptions(lookups?.groups ?? [], {
+			prefix: [{ value: '', label: '— Nėra —' }]
+		})
+	);
+	const activitySelectOptions = $derived(
+		lookupToSelectOptions(lookups?.activities ?? [], {
+			hierarchical: true,
+			prefix: [{ value: '', label: '— pridėti veiklą —' }]
+		})
+	);
+	const addableFeatureOptions = $derived<SelectOption[]>([
+		{ value: '', label: '— Pasirinkite —' },
+		...addableFeatures.map((f) => ({
+			value: String(f.id),
+			label: `${f.name} (${f.code})`
+		}))
+	]);
+	const newFeatureValueOptions = $derived<SelectOption[]>([
+		{ value: '', label: '— Pasirinkite —' },
+		...newFeatureValues.map((v) => ({
+			value: String(v.id),
+			label: v.value
+		}))
+	]);
 	const tabBtn = (active: boolean) =>
 		`rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition ${
 			active
@@ -689,30 +730,42 @@
 			<div class="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				<div>
 					<label class={labelClass} for="p-brand">Gamintojas (brandas)</label>
-					<select id="p-brand" class={inputClass} bind:value={form.brand_id}>
-						<option value={null}>— Nėra —</option>
-						{#each lookups?.brands ?? [] as b (b.id)}
-							<option value={b.id}>{b.name}</option>
-						{/each}
-					</select>
+					<SearchableSelect
+						id="p-brand"
+						class="w-full"
+						options={brandSelectOptions}
+						value={form.brand_id !== null ? String(form.brand_id) : ''}
+						placeholder="— Nėra —"
+						searchPlaceholder="Ieškoti gamintojo…"
+						clearable
+						onchange={(v) => (form.brand_id = v ? Number(v) : null)}
+					/>
 				</div>
 				<div>
 					<label class={labelClass} for="p-category">Kategorija</label>
-					<select id="p-category" class={inputClass} bind:value={form.category_id}>
-						<option value={null}>— Nėra —</option>
-						{#each lookups?.categories ?? [] as c (c.id)}
-							<option value={c.id}>{'— '.repeat(c.depth)}{c.name}</option>
-						{/each}
-					</select>
+					<SearchableSelect
+						id="p-category"
+						class="w-full"
+						options={categorySelectOptions}
+						value={form.category_id !== null ? String(form.category_id) : ''}
+						placeholder="— Nėra —"
+						searchPlaceholder="Ieškoti kategorijos…"
+						clearable
+						onchange={(v) => (form.category_id = v ? Number(v) : null)}
+					/>
 				</div>
 				<div>
 					<label class={labelClass} for="p-group">Prekių grupė (modelis/spalva)</label>
-					<select id="p-group" class={inputClass} bind:value={form.group_id}>
-						<option value={null}>— Nėra —</option>
-						{#each lookups?.groups ?? [] as g (g.id)}
-							<option value={g.id}>{g.name}</option>
-						{/each}
-					</select>
+					<SearchableSelect
+						id="p-group"
+						class="w-full"
+						options={groupSelectOptions}
+						value={form.group_id !== null ? String(form.group_id) : ''}
+						placeholder="— Nėra —"
+						searchPlaceholder="Ieškoti grupės…"
+						clearable
+						onchange={(v) => (form.group_id = v ? Number(v) : null)}
+					/>
 				</div>
 				<div>
 					<label class={labelClass} for="p-tax">PVM klasė</label>
@@ -781,12 +834,16 @@
 				</ul>
 			{/if}
 			<div class="mt-3 flex flex-wrap items-center gap-2">
-				<select class={`${inputClass} max-w-xs`} bind:value={newActivityId} aria-label="Veikla">
-					<option value={null}>— pridėti veiklą —</option>
-					{#each lookups?.activities ?? [] as a (a.id)}
-						<option value={a.id}>{' '.repeat(a.depth * 2)}{a.name}</option>
-					{/each}
-				</select>
+				<SearchableSelect
+					class="w-full max-w-xs"
+					options={activitySelectOptions}
+					value={newActivityId !== null ? String(newActivityId) : ''}
+					placeholder="— pridėti veiklą —"
+					searchPlaceholder="Ieškoti veiklos…"
+					ariaLabel="Veikla"
+					clearable
+					onchange={(v) => (newActivityId = v ? Number(v) : null)}
+				/>
 				<button
 					type="button"
 					class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
@@ -1252,29 +1309,34 @@
 				<div class="mt-3 flex flex-wrap items-end gap-3">
 					<div class="min-w-52 flex-1">
 						<label class={labelClass} for="nf">Savybė</label>
-						<select
+						<SearchableSelect
 							id="nf"
-							class={inputClass}
-							bind:value={newFeatureId}
-							onchange={() => {
+							class="w-full"
+							options={addableFeatureOptions}
+							value={newFeatureId !== null ? String(newFeatureId) : ''}
+							placeholder="— Pasirinkite —"
+							searchPlaceholder="Ieškoti savybės…"
+							clearable
+							onchange={(v) => {
+								newFeatureId = v ? Number(v) : null;
 								newFeatureValueId = null;
 								newFeatureValueText = '';
 							}}
-						>
-							<option value={null}>— Pasirinkite —</option>
-							{#each addableFeatures as f (f.id)}
-								<option value={f.id}>{f.name} ({f.code})</option>
-							{/each}
-						</select>
+						/>
 					</div>
 					<div class="min-w-52 flex-1">
 						<label class={labelClass} for="nfv">Reikšmė</label>
-						<select id="nfv" class={inputClass} bind:value={newFeatureValueId} disabled={newFeatureId === null}>
-							<option value={null}>— Pasirinkite —</option>
-							{#each newFeatureValues as v (v.id)}
-								<option value={v.id}>{v.value}</option>
-							{/each}
-						</select>
+						<SearchableSelect
+							id="nfv"
+							class="w-full"
+							options={newFeatureValueOptions}
+							value={newFeatureValueId !== null ? String(newFeatureValueId) : ''}
+							placeholder="— Pasirinkite —"
+							searchPlaceholder="Ieškoti reikšmės…"
+							disabled={newFeatureId === null}
+							clearable
+							onchange={(v) => (newFeatureValueId = v ? Number(v) : null)}
+						/>
 					</div>
 					<div class="min-w-52 flex-1">
 						<label class={labelClass} for="nfvt">arba nauja reikšmė</label>
