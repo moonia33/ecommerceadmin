@@ -326,6 +326,7 @@
 							style={!hasQuery && opt.depth ? `padding-left: ${12 + Math.min(opt.depth, 6) * 14}px;` : undefined}
 							onmouseenter={() => (activeIndex = i)}
 							onmousedown={(e) => {
+								if (e.button !== 0) return;
 								e.preventDefault();
 								selectOption(opt);
 							}}
