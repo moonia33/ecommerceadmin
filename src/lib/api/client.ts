@@ -1032,6 +1032,22 @@ export function updateCatalogProduct(
 	return patch<OpsCatalogProductDetail>(`/api/v1/ops/catalog/products/${productId}`, payload);
 }
 
+export interface OpsTranslateProductResult {
+	translated: string[];
+	skipped: string[];
+	translations: OpsProductTranslation[];
+}
+
+export function translateCatalogProduct(
+	productId: number | string,
+	payload: { target_languages: string[]; overwrite?: boolean }
+): Promise<OpsTranslateProductResult> {
+	return post<OpsTranslateProductResult>(
+		`/api/v1/ops/catalog/products/${productId}/translate`,
+		payload
+	);
+}
+
 export function updateCatalogVariant(
 	variantId: number | string,
 	payload: OpsVariantUpdatePayload

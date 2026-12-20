@@ -10,6 +10,7 @@
 		ChevronUp,
 		ExternalLink,
 		Image as ImageIcon,
+		Languages,
 		Package,
 		Plus,
 		Save,
@@ -32,6 +33,7 @@
 		mediaUrl,
 		setOfferVisibility,
 		toggleCatalogProduct,
+		translateCatalogProduct,
 		updateCatalogProduct,
 		updateCatalogVariant,
 		type CatalogActivityAction,
@@ -78,6 +80,8 @@
 		tax_class_id: null as number | null
 	});
 	let translationDrafts = $state<Record<string, OpsProductTranslation>>({});
+	let translating = $state(false);
+	let translateMenuOpen = $state(false);
 	let baseContent = $state({ description: '', seo_title: '', seo_description: '', seo_keywords: '' });
 	let videoUrlsText = $state('');
 	let descPreview = $state(false);
@@ -288,7 +292,7 @@
 		translationDrafts = Object.fromEntries(
 			languages
 				.filter((l) => l.code !== defaultLang)
-				.map((l) => [l.code, byLang[l.code] ?? emptyTranslation(l.code)])
+				.map((l) => [l.code, byLang[l.code] ? { ...byLang[l.code] } : emptyTranslation(l.code)])
 		);
 		featuresDraft = product.features.map((f) => ({
 			feature_id: f.feature_id,
@@ -397,6 +401,110 @@
 			? marked.parse(String(baseContent.description), { async: false, breaks: true })
 			: ''
 	);
+
+	const translateTargetLangs = $derived.by(() => {
+		const others = languages.filter((l) => l.code !== defaultLang);
+		if (others.length > 0) return others;
+		return [
+			{ code: 'pl', name: 'Lenkų' },
+			{ code: 'en', name: 'Anglų' },
+			{ code: 'lv', name: 'Latvių' }
+		];
+	});
+
+	function hasTranslationContent(code: string): boolean {
+		const draft = translationDrafts[code];
+		if (
+			draft &&
+			[draft.name, draft.description, draft.seo_title, draft.seo_description, draft.seo_keywords].some(
+				(v) => (v ?? '').trim().length > 0
+			)
+		) {
+			return true;
+		}
+		const saved = product?.translations?.find((t) => t.language_code === code);
+		return Boolean(
+			saved &&
+				[saved.name, saved.description, saved.seo_title, saved.seo_description, saved.seo_keywords].some(
+					(v) => (v ?? '').trim().length > 0
+				)
+		);
+	}
+
+	function hasUnsavedBaseChanges(): boolean {
+		if (!product) return false;
+		return (
+			form.name !== (product.name ?? '') ||
+			baseContent.description !== (product.description ?? '') ||
+			baseContent.seo_title !== (product.seo_title ?? '') ||
+			baseContent.seo_description !== (product.seo_description ?? '') ||
+			baseContent.seo_keywords !== (product.seo_keywords ?? '')
+		);
+	}
+
+	async function translateTo(codes: string[], overwrite: boolean) {
+		if (!product || translating) return;
+		translateMenuOpen = false;
+		if (hasUnsavedBaseChanges()) {
+			pushToast('info', 'Pirmiausia išsaugokite bazinius (LT) pakeitimus, tada verskite.');
+			return;
+		}
+		let targetCodes = codes;
+		if (!overwrite) {
+			targetCodes = codes.filter((c) => !hasTranslationContent(c));
+			if (targetCodes.length === 0) {
+				pushToast(
+					'info',
+					`Vertimai arba juodraščiai jau užpildyti (${codes.map((c) => c.toUpperCase()).join(', ')}).`
+				);
+				return;
+			}
+		} else {
+			const existingCodes = codes.filter((c) => hasTranslationContent(c));
+			if (existingCodes.length > 0) {
+				const list = existingCodes.map((c) => c.toUpperCase()).join(', ');
+				if (
+					!window.confirm(
+						`Esami vertimai (${list}) bus perrašyti naujais AI vertimais ir iškart išsaugoti. Tęsti?`
+					)
+				) {
+					return;
+				}
+			}
+		}
+		translating = true;
+		try {
+			const res = await translateCatalogProduct(product.id, {
+				target_languages: targetCodes,
+				overwrite
+			});
+			const byLang = Object.fromEntries(res.translations.map((t) => [t.language_code, t]));
+			for (const code of res.translated) {
+				if (byLang[code]) {
+					translationDrafts[code] = { ...byLang[code] };
+				}
+			}
+			product = { ...product, translations: res.translations };
+			if (targetCodes.length === 1 && byLang[targetCodes[0]]) {
+				langTab = targetCodes[0];
+			}
+			if (res.translated.length > 0) {
+				pushToast(
+					'success',
+					`Išversta: ${res.translated.map((c) => c.toUpperCase()).join(', ')}.`
+				);
+			} else if (res.skipped.length > 0) {
+				pushToast(
+					'info',
+					`Vertimai jau egzistuoja (${res.skipped.map((c) => c.toUpperCase()).join(', ')}).`
+				);
+			}
+		} catch (e) {
+			pushToast('error', e instanceof ApiError ? e.message : 'Nepavyko išversti prekės');
+		} finally {
+			translating = false;
+		}
+	}
 
 	async function saveContent() {
 		if (!product || busy) return;
@@ -874,14 +982,70 @@
 						Kiekviena kalba — atskiras skirtukas. Išsaugoma viskas vienu mygtuku.
 					</p>
 				</div>
-				<button
-					type="button"
-					class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-					disabled={busy}
-					onclick={() => void saveContent()}
-				>
-					<Save size={15} /> Išsaugoti
-				</button>
+				<div class="flex flex-wrap items-center gap-2">
+					<div class="relative">
+						<button
+							type="button"
+							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+							disabled={busy || translating}
+							onclick={() => (translateMenuOpen = !translateMenuOpen)}
+						>
+							{#if translating}
+								<span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-sky-600"></span> Verčiama…
+							{:else}
+								<Languages size={15} /> Versti į… <ChevronDown size={14} />
+							{/if}
+						</button>
+						{#if translateMenuOpen}
+							<div
+								class="absolute right-0 z-20 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+							>
+								{#each translateTargetLangs as tl (tl.code)}
+									{@const exists = hasTranslationContent(tl.code)}
+									<button
+										type="button"
+										class="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
+										onclick={() => void translateTo([tl.code], exists)}
+									>
+										<span>{exists ? 'Perversti į' : 'Versti į'} {tl.code.toUpperCase()}</span>
+										<span class="text-xs text-slate-400">{tl.name}</span>
+									</button>
+								{/each}
+								<div class="my-1 border-t border-slate-100"></div>
+								<button
+									type="button"
+									class="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-sm font-medium text-sky-700 hover:bg-sky-50"
+									onclick={() =>
+										void translateTo(
+											translateTargetLangs.map((l) => l.code),
+											false
+										)}
+								>
+									Versti visas trūkstamas
+								</button>
+								<button
+									type="button"
+									class="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs text-slate-500 hover:bg-slate-100"
+									onclick={() =>
+										void translateTo(
+											translateTargetLangs.map((l) => l.code),
+											true
+										)}
+								>
+									Perversti visas kalbas
+								</button>
+							</div>
+						{/if}
+					</div>
+					<button
+						type="button"
+						class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+						disabled={busy || translating}
+						onclick={() => void saveContent()}
+					>
+						<Save size={15} /> Išsaugoti
+					</button>
+				</div>
 			</div>
 
 			<div class="flex gap-1 overflow-x-auto border-b border-slate-200 px-5 pt-2">
