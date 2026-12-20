@@ -292,7 +292,7 @@
 		translationDrafts = Object.fromEntries(
 			languages
 				.filter((l) => l.code !== defaultLang)
-				.map((l) => [l.code, byLang[l.code] ?? emptyTranslation(l.code)])
+				.map((l) => [l.code, byLang[l.code] ? { ...byLang[l.code] } : emptyTranslation(l.code)])
 		);
 		featuresDraft = product.features.map((f) => ({
 			feature_id: f.feature_id,
