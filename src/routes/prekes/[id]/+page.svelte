@@ -412,9 +412,41 @@
 		];
 	});
 
+	function hasTranslationContent(code: string): boolean {
+		const draft = translationDrafts[code];
+		if (
+			draft &&
+			[draft.name, draft.description, draft.seo_title, draft.seo_description, draft.seo_keywords].some(
+				(v) => (v ?? '').trim().length > 0
+			)
+		) {
+			return true;
+		}
+		const saved = product?.translations?.find((t) => t.language_code === code);
+		return Boolean(
+			saved &&
+				[saved.name, saved.description, saved.seo_title, saved.seo_description, saved.seo_keywords].some(
+					(v) => (v ?? '').trim().length > 0
+				)
+		);
+	}
+
 	async function translateTo(codes: string[], overwrite: boolean) {
 		if (!product || translating) return;
 		translateMenuOpen = false;
+		if (overwrite) {
+			const existingCodes = codes.filter((c) => hasTranslationContent(c));
+			if (existingCodes.length > 0) {
+				const list = existingCodes.map((c) => c.toUpperCase()).join(', ');
+				if (
+					!window.confirm(
+						`Esami vertimai (${list}) bus perrašyti naujais AI vertimais ir iškart išsaugoti. Tęsti?`
+					)
+				) {
+					return;
+				}
+			}
+		}
 		translating = true;
 		try {
 			const res = await translateCatalogProduct(product.id, {
@@ -942,12 +974,13 @@
 								class="absolute right-0 z-20 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
 							>
 								{#each translateTargetLangs as tl (tl.code)}
+									{@const exists = hasTranslationContent(tl.code)}
 									<button
 										type="button"
 										class="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
-										onclick={() => void translateTo([tl.code], true)}
+										onclick={() => void translateTo([tl.code], exists)}
 									>
-										<span>Versti į {tl.code.toUpperCase()}</span>
+										<span>{exists ? 'Perversti į' : 'Versti į'} {tl.code.toUpperCase()}</span>
 										<span class="text-xs text-slate-400">{tl.name}</span>
 									</button>
 								{/each}
