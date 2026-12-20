@@ -449,7 +449,17 @@
 			pushToast('info', 'Pirmiausia išsaugokite bazinius (LT) pakeitimus, tada verskite.');
 			return;
 		}
-		if (overwrite) {
+		let targetCodes = codes;
+		if (!overwrite) {
+			targetCodes = codes.filter((c) => !hasTranslationContent(c));
+			if (targetCodes.length === 0) {
+				pushToast(
+					'info',
+					`Vertimai arba juodraščiai jau užpildyti (${codes.map((c) => c.toUpperCase()).join(', ')}).`
+				);
+				return;
+			}
+		} else {
 			const existingCodes = codes.filter((c) => hasTranslationContent(c));
 			if (existingCodes.length > 0) {
 				const list = existingCodes.map((c) => c.toUpperCase()).join(', ');
@@ -465,16 +475,18 @@
 		translating = true;
 		try {
 			const res = await translateCatalogProduct(product.id, {
-				target_languages: codes,
+				target_languages: targetCodes,
 				overwrite
 			});
 			const byLang = Object.fromEntries(res.translations.map((t) => [t.language_code, t]));
-			for (const [code, tr] of Object.entries(byLang)) {
-				translationDrafts[code] = { ...tr };
+			for (const code of res.translated) {
+				if (byLang[code]) {
+					translationDrafts[code] = { ...byLang[code] };
+				}
 			}
 			product = { ...product, translations: res.translations };
-			if (codes.length === 1 && byLang[codes[0]]) {
-				langTab = codes[0];
+			if (targetCodes.length === 1 && byLang[targetCodes[0]]) {
+				langTab = targetCodes[0];
 			}
 			if (res.translated.length > 0) {
 				pushToast(
