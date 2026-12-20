@@ -431,9 +431,24 @@
 		);
 	}
 
+	function hasUnsavedBaseChanges(): boolean {
+		if (!product) return false;
+		return (
+			form.name !== (product.name ?? '') ||
+			baseContent.description !== (product.description ?? '') ||
+			baseContent.seo_title !== (product.seo_title ?? '') ||
+			baseContent.seo_description !== (product.seo_description ?? '') ||
+			baseContent.seo_keywords !== (product.seo_keywords ?? '')
+		);
+	}
+
 	async function translateTo(codes: string[], overwrite: boolean) {
 		if (!product || translating) return;
 		translateMenuOpen = false;
+		if (hasUnsavedBaseChanges()) {
+			pushToast('info', 'Pirmiausia išsaugokite bazinius (LT) pakeitimus, tada verskite.');
+			return;
+		}
 		if (overwrite) {
 			const existingCodes = codes.filter((c) => hasTranslationContent(c));
 			if (existingCodes.length > 0) {
