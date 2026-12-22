@@ -42,8 +42,23 @@
 	let copyImages = $state(true);
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-	function apply(it: RentalItem) {
-		item = it;
+	type Section = 'form' | 'prices' | 'units';
+
+	// Atnaujina tik nurodytas sekcijas – kitų sekcijų neišsaugoti pakeitimai lieka.
+	function apply(it: RentalItem, sections: Section[] = ['form', 'prices', 'units']) {
+		const images = item ? item.images : it.images;
+		item = { ...it, images };
+		if (sections.includes('form')) applyForm(it);
+		if (sections.includes('prices')) {
+			prices = it.prices.length ? it.prices.map((p) => ({ ...p })) : [{ days: 1, price_gross: '' }];
+			extraDay = it.extra_day_gross ?? '';
+		}
+		if (sections.includes('units')) {
+			units = it.units.map((u) => ({ id: u.id, label: u.label, serial_number: u.serial_number, status: u.status, notes: u.notes }));
+		}
+	}
+
+	function applyForm(it: RentalItem) {
 		form = {
 			name: it.name,
 			slug: it.slug,
@@ -60,9 +75,6 @@
 			seo_description: it.seo_description,
 			source_product_id: it.source_product?.id ?? null
 		};
-		prices = it.prices.length ? it.prices.map((p) => ({ ...p })) : [{ days: 1, price_gross: '' }];
-		extraDay = it.extra_day_gross ?? '';
-		units = it.units.map((u) => ({ id: u.id, label: u.label, serial_number: u.serial_number, status: u.status, notes: u.notes }));
 	}
 
 	onMount(async () => {
@@ -89,10 +101,10 @@
 
 	const saveMain = () =>
 		run('main', async () => {
-			if (form) apply(await saveRentalItem(id, form));
+			if (form) apply(await saveRentalItem(id, form), ['form']);
 		});
 	const savePrices = () =>
-		run('prices', async () => apply(await saveRentalPrices(id, prices.filter((p) => p.price_gross !== ''), extraDay.trim() || null)));
+		run('prices', async () => apply(await saveRentalPrices(id, prices.filter((p) => p.price_gross !== ''), extraDay.trim() || null), ['prices']));
 
 	function searchProducts() {
 		clearTimeout(searchTimer);
@@ -114,7 +126,8 @@
 		if (copyText && !confirm(`Aprašymas, savybės ir SEO bus perrašyti duomenimis iš „${p.name}“. Tęsti?`)) return;
 		run('copy', async () => {
 			const res = await copyRentalFromProduct(id, p.id, copyText, copyImages);
-			apply(res);
+			apply(res, copyText ? ['form'] : []);
+			if (copyImages && item) item.images = res.images;
 			productResults = [];
 			productQuery = '';
 			pushToast('success', `Nukopijuota${res.copied_images ? `, nuotraukų: ${res.copied_images}` : ''}`);
@@ -126,8 +139,10 @@
 		const files = [...(input.files ?? [])];
 		input.value = '';
 		await run('upload', async () => {
-			for (const f of files) await uploadRentalImage(id, f, form?.name ?? '');
-			apply(await fetchRentalItem(id));
+			for (const f of files) {
+				const img = await uploadRentalImage(id, f, form?.name ?? '');
+				if (item) item.images = [...item.images, img];
+			}
 		}, files.length > 1 ? `Įkelta nuotraukų: ${files.length}` : 'Nuotrauka įkelta');
 	}
 
