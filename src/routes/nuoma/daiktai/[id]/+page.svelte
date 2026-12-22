@@ -128,6 +128,7 @@
 			const res = await copyRentalFromProduct(id, p.id, copyText, copyImages);
 			apply(res, copyText ? ['form'] : []);
 			if (copyImages && item) item.images = res.images;
+			if (form) form.source_product_id = res.source_product?.id ?? null;
 			productResults = [];
 			productQuery = '';
 			pushToast('success', `Nukopijuota${res.copied_images ? `, nuotraukų: ${res.copied_images}` : ''}`);
