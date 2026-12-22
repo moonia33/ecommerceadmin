@@ -18,6 +18,7 @@
 		Layers,
 		Map as MapIcon,
 		Megaphone,
+		ShieldCheck,
 		Newspaper,
 		Package,
 		Percent,
@@ -47,7 +48,8 @@
 			children: [
 				{ href: '/kategorijos', label: 'Kategorijos', icon: FolderTree },
 				{ href: '/sritys', label: 'Sritys ir veiklos', icon: MapIcon },
-				{ href: '/kolekcijos', label: 'Kolekcijos', icon: Layers }
+				{ href: '/kolekcijos', label: 'Kolekcijos', icon: Layers },
+				{ href: '/gamintojai', label: 'Gamintojai (GPSR)', icon: ShieldCheck }
 			]
 		},
 		{

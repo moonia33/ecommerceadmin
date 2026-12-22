@@ -2364,3 +2364,100 @@ export function updatePromoRule(ruleId: number | string, payload: OpsPromoRulePa
 export function deletePromoRule(ruleId: number | string) {
 	return request(`/api/v1/ops/promotions/rules/${ruleId}`, { method: 'DELETE' });
 }
+
+// --- GPSR: gamintojai, atsakingi asmenys ES, saugos tekstai (catalog/compliance_ops.py) ---
+
+export type GpsrMissing = 'address' | 'contact' | 'country' | 'responsible_person';
+
+export type Manufacturer = {
+	id: number;
+	name: string;
+	slug: string;
+	is_active: boolean;
+	products_count: number;
+	manufacturer_name: string;
+	manufacturer_address: string;
+	manufacturer_country: string;
+	manufacturer_email: string;
+	manufacturer_url: string;
+	responsible_person_id: number | null;
+	responsible_person_name: string;
+	missing: GpsrMissing[];
+};
+
+export type ManufacturerIn = Partial<
+	Pick<
+		Manufacturer,
+		| 'manufacturer_name'
+		| 'manufacturer_address'
+		| 'manufacturer_country'
+		| 'manufacturer_email'
+		| 'manufacturer_url'
+		| 'responsible_person_id'
+	>
+>;
+
+export type ResponsiblePerson = {
+	id: number;
+	name: string;
+	address: string;
+	country_code: string;
+	email: string;
+	phone: string;
+	website: string;
+	brands_count: number;
+	products_count: number;
+};
+
+export type ResponsiblePersonIn = Omit<ResponsiblePerson, 'id' | 'brands_count' | 'products_count'>;
+
+export type SafetyTranslation = { language_code: string; text: string; is_manual: boolean };
+
+export type SafetyText = {
+	source_hash: string;
+	kind: string;
+	text: string;
+	products_count: number;
+	translations: SafetyTranslation[];
+	missing_languages: string[];
+};
+
+export function fetchManufacturers(params: { q?: string; missing?: boolean } = {}): Promise<Manufacturer[]> {
+	const qs = new URLSearchParams();
+	if (params.q) qs.set('q', params.q);
+	if (params.missing) qs.set('missing', 'true');
+	return get(`/api/v1/ops/catalog/manufacturers${qs.size ? `?${qs}` : ''}`);
+}
+
+export function saveManufacturer(id: number, payload: ManufacturerIn): Promise<Manufacturer> {
+	return patch<Manufacturer>(`/api/v1/ops/catalog/manufacturers/${id}`, payload);
+}
+
+export function fetchResponsiblePersons(): Promise<ResponsiblePerson[]> {
+	return get('/api/v1/ops/catalog/responsible-persons');
+}
+
+export function saveResponsiblePerson(id: number | null, payload: ResponsiblePersonIn): Promise<ResponsiblePerson> {
+	return id
+		? patch<ResponsiblePerson>(`/api/v1/ops/catalog/responsible-persons/${id}`, payload)
+		: post<ResponsiblePerson>('/api/v1/ops/catalog/responsible-persons', payload);
+}
+
+export function deleteResponsiblePerson(id: number): Promise<{ ok: boolean }> {
+	return request<{ ok: boolean }>(`/api/v1/ops/catalog/responsible-persons/${id}`, { method: 'DELETE' });
+}
+
+export function fetchSafetyTexts(missing = false): Promise<SafetyText[]> {
+	return get(`/api/v1/ops/catalog/safety-texts${missing ? '?missing=true' : ''}`);
+}
+
+export function saveSafetyText(
+	hash: string,
+	translations: { language_code: string; text: string }[]
+): Promise<SafetyText> {
+	return patch<SafetyText>(`/api/v1/ops/catalog/safety-texts/${hash}`, { translations });
+}
+
+export function translateSafetyTexts(): Promise<{ queued: boolean }> {
+	return post<{ queued: boolean }>('/api/v1/ops/catalog/safety-texts/translate', {});
+}
