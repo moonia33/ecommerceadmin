@@ -193,7 +193,8 @@
 		<div class="rounded-xl border border-slate-200 bg-white p-10"><Spinner label="Kraunama…" /></div>
 	{:else}
 		{#each groups as { shop, messages } (shop.id ?? 'all')}
-			{@const live = messages.filter((m) => m.state === 'active' && textFor(m, shop).text)}
+			{@const lang = shop.languages[0]}
+			{@const live = rows.filter((m) => (m.shop_id === shop.id || m.shop_id === null) && m.state === 'active' && m.translations.some((t) => t.language_code === lang && t.text))}
 			<section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
 				<header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
 					<div>
@@ -204,7 +205,7 @@
 				</header>
 				{#if shop.id !== null}
 					<div class="bg-slate-900 px-4 py-1.5 text-center text-xs text-white">
-						{#if live.length}{textFor(live[0], shop).text}{#if live.length > 1}<span class="ml-2 text-slate-400">(+{live.length - 1} rotacijoje)</span>{/if}{:else}<span class="text-slate-400">Juosta tuščia – rodomas tik kalbų perjungiklis</span>{/if}
+						{#if live.length}{live[0].translations.find((t) => t.language_code === lang)?.text}{#if live.length > 1}<span class="ml-2 text-slate-400">(+{live.length - 1} rotacijoje)</span>{/if}{:else}<span class="text-slate-400">Juosta tuščia – rodomas tik kalbų perjungiklis</span>{/if}
 					</div>
 				{/if}
 				{#if !messages.length}
