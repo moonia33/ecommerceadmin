@@ -324,7 +324,7 @@
 </div>
 
 <Modal bind:open={mModal} title={mEditing ? `Gamintojas: ${mEditing.name}` : ''}>
-	<div class="space-y-3 text-sm">
+	<div class="-mx-5 max-h-[65vh] space-y-3 overflow-y-auto px-5 text-sm">
 		<label class="block"><span class="text-xs font-medium text-slate-600">Juridinis pavadinimas (tuščias – {mEditing?.name})</span>
 			<input bind:value={mForm.name} maxlength="255" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
 		<label class="block"><span class="text-xs font-medium text-slate-600">Pašto adresas</span>
@@ -350,7 +350,7 @@
 </Modal>
 
 <Modal bind:open={pModal} title={pEditingId ? 'Atsakingas asmuo ES' : 'Naujas atsakingas asmuo ES'}>
-	<div class="space-y-3 text-sm">
+	<div class="-mx-5 max-h-[65vh] space-y-3 overflow-y-auto px-5 text-sm">
 		<label class="block"><span class="text-xs font-medium text-slate-600">Pavadinimas</span>
 			<input bind:value={pForm.name} maxlength="255" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
 		<label class="block"><span class="text-xs font-medium text-slate-600">Pašto adresas</span>
@@ -379,7 +379,7 @@
 
 <Modal bind:open={tModal} title={tEditing ? KINDS[tEditing.kind] ?? 'Saugos tekstas' : ''} subtitle={tEditing ? `${tEditing.products_count} prek.` : ''}>
 	{#if tEditing}
-		<div class="space-y-3 text-sm">
+		<div class="-mx-5 max-h-[65vh] space-y-3 overflow-y-auto px-5 text-sm">
 			<div>
 				<span class="text-xs font-medium text-slate-600">Originalas (EN)</span>
 				<p class="mt-1 rounded-lg bg-slate-50 px-3 py-2 whitespace-pre-line text-slate-700">{tEditing.text}</p>
