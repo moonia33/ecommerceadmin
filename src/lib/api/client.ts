@@ -1809,6 +1809,45 @@ export function saveBlogCategory(id: number | null, payload: BlogCategoryIn): Pr
 		: post<BlogCategory>('/api/v1/ops/cms/blog/categories', payload);
 }
 
+// --- Promo juosta (cms.PromoMessage) ---
+
+export type PromoTranslation = { language_code: string; text: string };
+export type PromoState = 'active' | 'scheduled' | 'expired' | 'off';
+
+export type PromoMessage = {
+	id: number;
+	shop_id: number | null;
+	link_url: string;
+	open_new_tab: boolean;
+	starts_at: string | null;
+	ends_at: string | null;
+	sort_order: number;
+	is_active: boolean;
+	state: PromoState;
+	translations: PromoTranslation[];
+};
+
+export type PromoMessageIn = Omit<PromoMessage, 'id' | 'state'>;
+export type PromoShop = { id: number | null; code: string; name: string; languages: string[] };
+
+export function fetchPromoMessages(): Promise<{ shops: PromoShop[]; results: PromoMessage[] }> {
+	return get('/api/v1/ops/cms/promo-messages');
+}
+
+export function savePromoMessage(id: number | null, payload: PromoMessageIn): Promise<PromoMessage> {
+	return id
+		? patch<PromoMessage>(`/api/v1/ops/cms/promo-messages/${id}`, payload)
+		: post<PromoMessage>('/api/v1/ops/cms/promo-messages', payload);
+}
+
+export function setPromoMessageActive(id: number, isActive: boolean): Promise<PromoMessage> {
+	return patch<PromoMessage>(`/api/v1/ops/cms/promo-messages/${id}/active`, { is_active: isActive });
+}
+
+export function deletePromoMessage(id: number): Promise<{ ok: boolean }> {
+	return request<{ ok: boolean }>(`/api/v1/ops/cms/promo-messages/${id}`, { method: 'DELETE' });
+}
+
 // --- Kolekcijos (catalog.ProductGroup) ---
 
 export type ProductGroupTranslation = { language_code: string; name: string; description: string };
