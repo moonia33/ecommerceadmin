@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import {
 		Boxes,
+		CalendarRange,
 		CreditCard,
 		FileStack,
 		ChevronDown,
@@ -60,6 +61,15 @@
 				{ href: '/nuolaidos/akcijos', label: 'Akcijos', icon: Sparkles }
 			]
 		},
+		{
+			label: 'Nuoma',
+			icon: CalendarRange,
+			children: [
+				{ href: '/nuoma', label: 'Kalendorius', icon: CalendarRange },
+				{ href: '/nuoma/daiktai', label: 'Nuomos daiktai', icon: Package },
+				{ href: '/nuoma/nustatymai', label: 'Nustatymai', icon: Settings2 }
+			]
+		},
 		{ href: '/klientai', label: 'Klientai', icon: Users },
 		{ href: '/turinys', label: 'Puslapiai', icon: FileStack },
 		{ href: '/blogas', label: 'Blogas', icon: Newspaper },
@@ -80,6 +90,8 @@
 
 	function isActive(href: string, pathname: string): boolean {
 		if (href === '/') return pathname === '/';
+		const deeper = flatItems.some((i) => i.href !== href && i.href.startsWith(`${href}/`) && (pathname === i.href || pathname.startsWith(`${i.href}/`)));
+		if (deeper) return false;
 		return pathname === href || pathname.startsWith(`${href}/`);
 	}
 
