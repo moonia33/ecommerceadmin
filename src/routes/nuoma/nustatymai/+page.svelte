@@ -59,10 +59,12 @@
 
 	async function save() {
 		if (!cfg || shopId === null) return;
+		const target = shopId;
 		saving = true;
 		try {
 			const { shop_id: _ignored, ...payload } = cfg;
-			cfg = await saveRentalSettings(shopId, payload);
+			const saved = await saveRentalSettings(target, payload);
+			if (shopId === target) cfg = saved;
 			pushToast('success', 'Nustatymai išsaugoti');
 		} catch (error) {
 			pushToast('error', errorText(error, 'Nepavyko išsaugoti'));
