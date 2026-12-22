@@ -2462,3 +2462,195 @@ export function saveSafetyText(
 export function translateSafetyTexts(): Promise<{ queued: boolean }> {
 	return post<{ queued: boolean }>('/api/v1/ops/catalog/safety-texts/translate', {});
 }
+
+// --- Nuoma (rentals) ---
+export type RentalSettings = {
+	shop_id: number;
+	is_enabled: boolean;
+	open_time: string;
+	close_time: string;
+	working_weekdays: number[];
+	slot_minutes: number;
+	hold_minutes: number;
+	min_lead_minutes: number;
+	max_advance_days: number;
+	pickup_address: string;
+	staff_email: string;
+};
+export type RentalSettingsIn = Omit<RentalSettings, 'shop_id'>;
+export type RentalUnitStatus = 'active' | 'maintenance' | 'retired';
+export type RentalUnit = {
+	id: number;
+	item_id: number;
+	label: string;
+	serial_number: string;
+	status: RentalUnitStatus;
+	status_label: string;
+	notes: string;
+	item_name?: string;
+	future_bookings?: number;
+};
+export type RentalPrice = { days: number; price_gross: string };
+export type RentalImage = { id: number; url: string; alt_text: string; sort_order: number };
+export type RentalSpec = { name: string; value: string };
+export type RentalItemRow = {
+	id: number;
+	shop_id: number;
+	slug: string;
+	name: string;
+	is_active: boolean;
+	sort_order: number;
+	deposit_gross: string;
+	image_url: string;
+	prices: RentalPrice[];
+	units: RentalUnit[];
+};
+export type RentalItem = RentalItemRow & {
+	short_description: string;
+	description: string;
+	specs: RentalSpec[];
+	images: RentalImage[];
+	extra_day_gross: string | null;
+	min_days: number;
+	max_days: number;
+	buffer_minutes: number;
+	seo_title: string;
+	seo_description: string;
+	source_product: { id: number; name: string; sku: string; slug: string; is_active: boolean } | null;
+	copied_images?: number;
+};
+export type RentalItemIn = {
+	name: string;
+	slug: string;
+	short_description: string;
+	description: string;
+	specs: RentalSpec[];
+	deposit_gross: string;
+	min_days: number;
+	max_days: number;
+	buffer_minutes: number;
+	is_active: boolean;
+	sort_order: number;
+	seo_title: string;
+	seo_description: string;
+	source_product_id: number | null;
+};
+export type RentalBookingStatus = 'pending' | 'confirmed' | 'picked_up' | 'returned' | 'cancelled';
+export type RentalEvent = { kind: string; message: string; payload: Record<string, unknown>; user_email: string; created_at: string };
+export type RentalBooking = {
+	id: number;
+	status: RentalBookingStatus;
+	status_label: string;
+	source: 'web' | 'admin';
+	item: { id: number; name: string };
+	unit: { id: number; label: string };
+	pickup_at: string;
+	return_at: string;
+	blocked_until: string;
+	days: number;
+	price_gross: string;
+	payment_choice: string;
+	prepay_gross: string;
+	paid_gross: string;
+	balance_due_gross: string;
+	deposit_gross: string;
+	deposit_status: string;
+	deposit_status_label: string;
+	deposit_retained_gross: string;
+	customer_name: string;
+	customer_email: string;
+	customer_phone: string;
+	customer_notes: string;
+	staff_notes: string;
+	damage_notes: string;
+	order_id: number | null;
+	order_status: string | null;
+	payment_status: string | null;
+	hold_expires_at: string | null;
+	picked_up_at: string | null;
+	returned_at: string | null;
+	cancelled_at: string | null;
+	cancel_reason: string;
+	created_at: string;
+	events?: RentalEvent[];
+};
+export type RentalCalendar = {
+	date_from: string;
+	date_to: string;
+	closed_dates: string[];
+	units: RentalUnit[];
+	bookings: RentalBooking[];
+};
+export type RentalBlackout = { id: number; starts_on: string; ends_on: string; reason: string };
+export type RentalQuote = {
+	available: boolean;
+	unit_id: number | null;
+	days: number;
+	price_gross: string;
+	min_prepay_gross: string;
+	deposit_gross: string;
+};
+
+function put<T>(path: string, body?: unknown): Promise<T> {
+	return request<T>(path, {
+		method: 'PUT',
+		headers: { 'Content-Type': 'application/json' },
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+}
+
+const R = '/api/v1/ops/rentals';
+
+export const fetchRentalSettings = (shopId: number) => get<RentalSettings>(`${R}/settings`, { shop_id: shopId });
+export const saveRentalSettings = (shopId: number, payload: RentalSettingsIn) =>
+	put<RentalSettings>(`${R}/settings?shop_id=${shopId}`, payload);
+export const fetchRentalItems = (shopId: number) => get<RentalItemRow[]>(`${R}/items`, { shop_id: shopId });
+export const fetchRentalItem = (id: number | string) => get<RentalItem>(`${R}/items/${id}`);
+export const createRentalItem = (shopId: number, payload: RentalItemIn) =>
+	post<RentalItem>(`${R}/items?shop_id=${shopId}`, payload);
+export const saveRentalItem = (id: number, payload: RentalItemIn) => put<RentalItem>(`${R}/items/${id}`, payload);
+export const saveRentalPrices = (id: number, prices: RentalPrice[], extraDayGross: string | null) =>
+	put<RentalItem>(`${R}/items/${id}/prices`, { prices, extra_day_gross: extraDayGross });
+export const copyRentalFromProduct = (id: number, productId: number, text: boolean, images: boolean) =>
+	post<RentalItem>(`${R}/items/${id}/copy-from-product`, { product_id: productId, text, images });
+export function uploadRentalImage(id: number, file: File, altText = ''): Promise<RentalImage> {
+	const fd = new FormData();
+	fd.append('file', file);
+	return request<RentalImage>(`${R}/items/${id}/images${toQueryString({ alt_text: altText })}`, { method: 'POST', body: fd });
+}
+export const saveRentalImage = (id: number, altText: string, sortOrder: number) =>
+	put<RentalImage>(`${R}/images/${id}`, { alt_text: altText, sort_order: sortOrder });
+export const deleteRentalImage = (id: number) => request<{ ok: boolean }>(`${R}/images/${id}`, { method: 'DELETE' });
+export type RentalUnitIn = { label: string; serial_number: string; status: RentalUnitStatus; notes: string };
+export const createRentalUnit = (itemId: number, payload: RentalUnitIn) => post<RentalUnit>(`${R}/items/${itemId}/units`, payload);
+export const saveRentalUnit = (id: number, payload: RentalUnitIn) => put<RentalUnit>(`${R}/units/${id}`, payload);
+export const deleteRentalUnit = (id: number) => request<{ ok: boolean }>(`${R}/units/${id}`, { method: 'DELETE' });
+export const fetchRentalBlackouts = (shopId: number) => get<RentalBlackout[]>(`${R}/blackouts`, { shop_id: shopId });
+export const createRentalBlackout = (shopId: number, payload: Omit<RentalBlackout, 'id'>) =>
+	post<RentalBlackout>(`${R}/blackouts?shop_id=${shopId}`, payload);
+export const deleteRentalBlackout = (id: number) => request<{ ok: boolean }>(`${R}/blackouts/${id}`, { method: 'DELETE' });
+export const fetchRentalCalendar = (shopId: number, dateFrom: string, dateTo: string) =>
+	get<RentalCalendar>(`${R}/calendar`, { shop_id: shopId, date_from: dateFrom, date_to: dateTo });
+export const fetchRentalBookings = (shopId: number, params: QueryParams = {}) =>
+	get<RentalBooking[]>(`${R}/bookings`, { shop_id: shopId, ...params });
+export const fetchRentalBooking = (id: number) => get<RentalBooking>(`${R}/bookings/${id}`);
+export const quoteRental = (payload: { item_id: number; pickup_at: string; return_at: string; unit_id?: number | null }) =>
+	post<RentalQuote>(`${R}/quote`, payload);
+export const createRentalBooking = (payload: {
+	item_id: number;
+	unit_id: number | null;
+	pickup_at: string;
+	return_at: string;
+	email: string;
+	full_name: string;
+	phone: string;
+	notes: string;
+	staff_notes: string;
+}) => post<RentalBooking>(`${R}/bookings`, payload);
+export const rentalPickup = (id: number, payload: { deposit_received: boolean; balance_collected: boolean; notes: string }) =>
+	post<RentalBooking>(`${R}/bookings/${id}/pickup`, payload);
+export const rentalReturn = (id: number, payload: { balance_collected: boolean; damage_notes: string; deposit_retained_gross: string }) =>
+	post<RentalBooking>(`${R}/bookings/${id}/return`, payload);
+export const rentalExtend = (id: number, returnAt: string) => post<RentalBooking>(`${R}/bookings/${id}/extend`, { return_at: returnAt });
+export const rentalCancel = (id: number, reason: string) => post<RentalBooking>(`${R}/bookings/${id}/cancel`, { reason });
+export const rentalNote = (id: number, text: string) => post<RentalBooking>(`${R}/bookings/${id}/note`, { text });
