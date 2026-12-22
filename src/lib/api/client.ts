@@ -1925,6 +1925,7 @@ export type CategoryIn = {
 	description: string;
 	is_active: boolean;
 	list_template: string;
+	locker_excluded: boolean;
 	seo_title: string;
 	seo_description: string;
 	seo_keywords: string;
