@@ -188,11 +188,11 @@
 	<PageHeader title="Nuoma" subtitle="Rezervacijų kalendorius, šiandienos atsiėmimai ir grąžinimai.">
 		{#snippet actions()}
 			{#if shops.length > 1}
-				<select bind:value={shopId} onchange={() => (rememberShop(shopId), load())} class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+				<select bind:value={shopId} onchange={() => ((newOpen = false), rememberShop(shopId), load())} class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
 					{#each shops as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
 				</select>
 			{/if}
-			<button type="button" onclick={openNew} disabled={!items.length} class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"><Plus size={16} /> Nauja rezervacija</button>
+			<button type="button" onclick={openNew} disabled={loading || !items.length} class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"><Plus size={16} /> Nauja rezervacija</button>
 		{/snippet}
 	</PageHeader>
 
