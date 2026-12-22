@@ -17,6 +17,7 @@
 		Ticket,
 		Layers,
 		Map as MapIcon,
+		Megaphone,
 		Newspaper,
 		Package,
 		Percent,
@@ -60,6 +61,7 @@
 		{ href: '/klientai', label: 'Klientai', icon: Users },
 		{ href: '/turinys', label: 'Puslapiai', icon: FileStack },
 		{ href: '/blogas', label: 'Blogas', icon: Newspaper },
+		{ href: '/promo', label: 'Promo juosta', icon: Megaphone },
 		{ href: '/laiskai', label: 'Laiškai', icon: Mail },
 		{ href: '/auditas', label: 'Auditas', icon: ScrollText }
 	];
