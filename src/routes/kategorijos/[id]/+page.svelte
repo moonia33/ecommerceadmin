@@ -63,7 +63,7 @@
 
 	function empty(): Form {
 		return {
-			name: '', slug: '', parent_id: null, description: '', is_active: true, list_template: 'grid',
+			name: '', slug: '', parent_id: null, description: '', is_active: true, list_template: 'grid', locker_excluded: false,
 			seo_title: '', seo_description: '', seo_keywords: '',
 			hero_image_url: '', hero_image_alt: '', card_image_url: '', card_image_alt: '', menu_icon_url: '', menu_icon_alt: ''
 		};
@@ -245,6 +245,9 @@
 						</select>
 					</label>
 					<label class="flex items-center gap-2"><input type="checkbox" bind:checked={form.is_active} /> Rodoma svetainėje</label>
+					<label class="flex items-center gap-2" title="Galioja ir visoms subkategorijoms: tokių prekių krepšeliui paštomatas nesiūlomas">
+						<input type="checkbox" bind:checked={form.locker_excluded} /> Netelpa į paštomatą (ir subkategorijos)
+					</label>
 				</div>
 
 				{#each IMAGES as image (image.kind)}
